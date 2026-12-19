@@ -1,5 +1,72 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="public/icon.svg" width="64" height="64" alt="">
 
-# true_pr
+# True PR
 
-Created in [T3 Code](https://t3.codes).
+**Personal records per gym and per machine, for Hevy users.**
+
+Hevy compares every set of an exercise, wherever you lifted it. Change gyms and a 28 kg T-bar row becomes 10 kg on a machine that loads differently, and your "PR" is now a number you can never beat on the equipment you have. The Hevy API has no gym or machine field, so True PR adds one:
+
+- **Gyms and dates.** Say "old gym until 7 Sep, new gym from 8 Sep" once. True PR spots the day several lifts dropped together and suggests it.
+- **Records per gym.** Best weight, best estimated 1RM and best set volume for each exercise at each gym, with the set and date behind each number.
+- **Machines.** Name the machine you use for an exercise at a gym and, if you want, how it loads (a 2:1 cable is 0.5). True PR then shows *effective load*, clearly marked as your estimate. Logged weights are never changed.
+- **Compare two gyms.** Side by side, with an honest verdict: not comparable unless both machines are described.
+
+True PR is an independent companion app. It is not made, endorsed or operated by Hevy.
+
+> Status: MVP in development for Hevy Labs 2026. Screenshots and the hosted link will be added before submission.
+
+## How it works
+
+- Static single-page app (Vite, React, TypeScript) plus one serverless function for the OAuth token exchange (`api/auth/[action].ts`).
+- Sign in with Hevy (OAuth). Permissions: **read workouts** and **read exercises**. True PR never writes to your Hevy account.
+- Your workouts are cached in your browser (IndexedDB); gyms, machines and dates in localStorage. No database, no analytics, no tracking. "Disconnect and delete my data" in Settings wipes everything.
+- The refresh token lives in an HttpOnly cookie; the server stores nothing and logs no tokens.
+- Estimated 1RM uses [Hevy's published rep-to-percentage table](https://help.hevyapp.com/hc/en-us/articles/36954464726167-Understanding-Your-Estimated-One-Rep-Max-1RM-in-Hevy) (e1RM = weight ÷ %, 50% above 30 reps), so numbers match Hevy's.
+
+## Run locally
+
+Requires Node 20+.
+
+```sh
+npm install
+cp .env.example .env   # then fill it in (see below)
+npm run dev            # http://localhost:5173
+```
+
+Without any configuration, use **Try with sample data** (synthetic, no account).
+
+### OAuth app
+
+1. Create an app at [developers.hevy.com/apps](https://developers.hevy.com/apps).
+2. Scopes: `read-workout` and `read-exercise`. Nothing else.
+3. Redirect URIs: `http://localhost:5173/api/auth/callback` (and later `https://<your-domain>/api/auth/callback`).
+4. Put the values in `.env`:
+
+| Variable | Where it is used |
+|---|---|
+| `HEVY_CLIENT_ID` | server only |
+| `HEVY_CLIENT_SECRET` | server only, never sent to the browser |
+| `HEVY_REDIRECT_URI` | server only; must match a registered redirect URI exactly |
+| `HEVY_API_KEY` | optional, local dev only: adds a "Use local API key" button; the Vite dev server adds the key to requests, the browser never sees it |
+
+The app works for up to 10 Hevy accounts before Hevy reviews it.
+
+## Test
+
+```sh
+npm test          # unit tests (vitest): e1RM table, effective load, date ranges, records, pagination, OAuth function
+npm run build     # type-check + production build into dist/
+```
+
+Fixtures are synthetic (`tests/fixtures/synthetic.ts`); no real account data is in the repo.
+
+## Docs
+
+- [`docs/facts.md`](docs/facts.md): what the Hevy docs, rules and API say, with URLs and dates.
+- [`docs/api-notes.md`](docs/api-notes.md): every endpoint True PR calls, with request and response shapes.
+- [`docs/hevy-openapi.json`](docs/hevy-openapi.json): the API spec as fetched on 2026-12-19.
+- [`DECISIONS.md`](DECISIONS.md): product and technical decisions.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
