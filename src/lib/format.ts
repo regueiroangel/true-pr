@@ -1,0 +1,37 @@
+import type { Config } from './types';
+
+export const KG_PER_LB = 0.45359237;
+
+export function toUnit(kg: number, unit: Config['unit']): number {
+  return unit === 'lbs' ? kg / KG_PER_LB : kg;
+}
+
+export function fromUnit(v: number, unit: Config['unit']): number {
+  return unit === 'lbs' ? v * KG_PER_LB : v;
+}
+
+/** 27.5 -> "27.5", 100 -> "100", 104.938 -> "104.9" */
+export function num(n: number, digits = 1): string {
+  const r = Math.round(n * 10 ** digits) / 10 ** digits;
+  return String(r);
+}
+
+export function weight(kg: number, unit: Config['unit'], digits = 1): string {
+  return `${num(toUnit(kg, unit), digits)} ${unit}`;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-09-08" -> "8 Sep 2026" */
+export function day(ymd: string | null | undefined): string {
+  if (!ymd) return '–';
+  const [y, m, d] = ymd.split('-').map(Number);
+  if (!y || !m || !d) return ymd;
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+export function pct(a: number, b: number): string {
+  if (!(b > 0)) return '–';
+  const p = Math.round(((a - b) / b) * 100);
+  return `${p > 0 ? '+' : ''}${p}%`;
+}
