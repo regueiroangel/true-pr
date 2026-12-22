@@ -1,6 +1,16 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state';
 import { connectUrl } from '../lib/auth';
 import { go, useRoute } from '../router';
+import { DEMO_CHANGE_DATE, demoWorkouts } from '../lib/demo';
+import { discParts, type DiscPart } from '../lib/disc';
+import { flattenSets, sessionSeries, summarizeExercises } from '../lib/records';
+import { GYM_COLORS, NO_GYM_COLOR } from '../lib/ids';
+import { emptyConfig } from '../lib/types';
+import { fieldVars } from '../lib/color';
+import { Disc, fieldBackground } from './Disc';
+import { Load } from './parts';
+import { followLight } from './light';
 
 const AUTH_ERRORS: Record<string, string> = {
   access_denied: 'You declined access in Hevy. True PR needs to read your workouts to show records.',
@@ -10,20 +20,68 @@ const AUTH_ERRORS: Record<string, string> = {
   oauth_error: 'Hevy returned an error during sign-in. Connect again.',
 };
 
+/** The T-bar row of the sample account, run through the same code as real workouts. */
+function sampleRow(): DiscPart[] {
+  const gyms = [
+    { id: 'old', name: 'Old gym', color: GYM_COLORS[0] },
+    { id: 'new', name: 'New gym', color: GYM_COLORS[1] },
+  ];
+  const config = {
+    ...emptyConfig(),
+    gyms,
+    rules: [
+      { id: 'a', gymId: 'old', from: null, to: '2026-09-07', createdAt: 0 },
+      { id: 'b', gymId: 'new', from: DEMO_CHANGE_DATE, to: null, createdAt: 1 },
+    ],
+  };
+  const rows = flattenSets(demoWorkouts(), config).filter((r) => r.templateId === 'DEMO-TBAR');
+  const [s] = summarizeExercises(rows, config);
+  return discParts([...s.byGym].reverse(), sessionSeries(rows, 'DEMO-TBAR'), (k) => gyms.find((g) => g.id === k)!);
+}
+const OLD_KG = 32.5;
+
 export function Welcome() {
   const { loadDemo, runSync, sync } = useApp();
   const route = useRoute();
   const err = route.query.get('auth_error');
   const busy = sync.kind === 'syncing';
+  const parts = useMemo(sampleRow, []);
+  const three: DiscPart[] = [parts[0], { ...parts[0], key: 'third', color: GYM_COLORS[2], ratio: 0.45, ghost: 0.9 }, { ...parts[1], ratio: 0.62 }];
+  const newKg = parts[1].ratio * OLD_KG;
+
+  // Opens as the one record a tracker shows, then splits into the two it really is.
+  const [split, setSplit] = useState(false);
+  const stage = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setSplit(true), 900);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => followLight(stage.current), []);
+
+  const shown = split ? parts : [parts[0], { ...parts[1], color: parts[0].color, ratio: 1 }];
 
   return (
     <div className="welcome">
-      <section className="hero">
+      <section className={`hero${split ? ' is-split' : ''}`} ref={stage} style={{ ['--old' as string]: parts[0].color, ['--new' as string]: parts[1].color }}>
+        <h1>Your PR was set on a different machine.</h1>
+        <div className="hero-disc">
+          <Disc parts={shown} maxGrooves={42} label="A T-bar row drawn as a disc. The left half, the old gym, has a best of 32.5 kg. The right half, the new gym, has a best of 12.5 kg and is much smaller." />
+        </div>
+        <div className="hero-old">
+          <Load value={OLD_KG} of={OLD_KG} unit="kg" />
+          <p>{split ? 'T-bar row at the old gym' : 'T-bar row, all gyms in one record'}</p>
+          <button className="btn btn-ink" onClick={() => setSplit((v) => !v)}>
+            {split ? 'Show it as one record' : 'Split it by gym'}
+          </button>
+        </div>
+        <div className="hero-new" aria-hidden={!split}>
+          <Load value={newKg} of={OLD_KG} unit="kg" />
+          <p>T-bar row at the new gym</p>
+        </div>
         <div className="hero-copy">
-          <h1>Your PR was set on a different machine.</h1>
           <p className="lede">
-            Hevy compares every set of an exercise, wherever you lifted it. Change gyms and a 28 kg T-bar row becomes 10 kg on a machine that loads
-            differently. True PR keeps records per gym and per machine, so you know which numbers you can actually beat.
+            Hevy compares every set of an exercise, wherever you lifted it. Change gyms and the same row, on a machine that loads differently, can never beat
+            your old number. True PR keeps records per gym and per machine, so you know which ones you can actually beat.
           </p>
           {err && (
             <p className="callout callout-error" role="alert">
@@ -35,7 +93,7 @@ export function Welcome() {
               Connect with Hevy
             </a>
             <button
-              className="btn"
+              className="btn btn-ink"
               disabled={busy}
               onClick={async () => {
                 await loadDemo();
@@ -45,61 +103,51 @@ export function Welcome() {
               Try with sample data
             </button>
             {__DEV_KEY_AVAILABLE__ && (
-              <button className="btn" disabled={busy} onClick={() => runSync('devkey', { full: true }).then(() => go('/records'))}>
+              <button className="btn btn-ink" disabled={busy} onClick={() => runSync('devkey', { full: true }).then(() => go('/records'))}>
                 Use local API key (dev)
               </button>
             )}
           </div>
-          <p className="fine">
-            Read-only. True PR asks Hevy for permission to read workouts and exercises, and never writes to your account. Your gyms and settings are saved
-            in this browser only.
-          </p>
         </div>
-        <StackFigure />
       </section>
 
       <section className="how">
         <h2>Three minutes to set up</h2>
         <ol className="steps">
           <li>
-            <strong>Connect.</strong> True PR imports your workouts from Hevy.
+            <div className="step-art" style={fieldVars(NO_GYM_COLOR)}>
+              <Disc parts={[{ ...parts[0], color: NO_GYM_COLOR }]} maxGrooves={18} />
+            </div>
+            <h3>Connect</h3>
+            <p>True PR imports your workouts from Hevy. Every session becomes a groove, the first one nearest the hole.</p>
           </li>
           <li>
-            <strong>Name your gyms and dates.</strong> “Old gym until 7 Sep, new gym from 8 Sep.” True PR spots the day your numbers dropped and suggests it.
+            <div className="step-art" style={{ background: fieldBackground(parts) }}>
+              <Disc parts={parts} maxGrooves={18} />
+            </div>
+            <h3>Name your gyms and dates</h3>
+            <p>“Old gym until 7 Sep, new gym from 8 Sep.” True PR spots the day your numbers dropped and suggests it.</p>
           </li>
           <li>
-            <strong>See records per gym.</strong> Best weight, best estimated 1RM and best set volume for each gym, side by side. Optionally tell True PR how
-            a machine loads (a 2:1 cable is 0.5) to compare effective load.
+            <div className="step-art" style={{ background: fieldBackground(three) }}>
+              <Disc parts={three} maxGrooves={18} />
+            </div>
+            <h3>See records per gym</h3>
+            <p>
+              Best weight, estimated 1RM and set volume, side by side. If you say how a machine loads (a 2:1 cable is 0.5), True PR also estimates the
+              effective load and keeps what you logged as a dashed line.
+            </p>
           </li>
         </ol>
       </section>
-    </div>
-  );
-}
 
-/** Two weight stacks with the pin in different holes: the same "plate 6" is not the same load. */
-function StackFigure() {
-  const plates = Array.from({ length: 9 });
-  return (
-    <figure className="stack-figure" aria-hidden="true">
-      <svg viewBox="0 0 260 230">
-        {[0, 1].map((col) => {
-          const x = 20 + col * 130;
-          const pin = col === 0 ? 5 : 5;
-          return (
-            <g key={col}>
-              {plates.map((_, i) => (
-                <rect key={i} x={x} y={20 + i * 21} width="96" height="17" rx="3" className={i < pin ? 'plate plate-up' : 'plate'} />
-              ))}
-              <rect x={x + 40} y={20 + pin * 21 + 6} width="66" height="5" rx="2.5" className={col === 0 ? 'pin pin-a' : 'pin pin-b'} />
-              <circle cx={x + 106} cy={20 + pin * 21 + 8.5} r="5" className={col === 0 ? 'pin pin-a' : 'pin pin-b'} />
-              <text x={x + 48} y={222} textAnchor="middle" className="fig-label">
-                {col === 0 ? 'Old gym: 28 kg' : 'New gym: 10 kg'}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </figure>
+      <section className="promise">
+        <h2>Read-only, and it stays here</h2>
+        <p>
+          True PR asks Hevy for permission to read workouts and exercises, and never writes to your account. Your gyms and settings are saved in this browser
+          only. Your data goes to no one else: Hevy provides it and Cloudflare hosts the site. <a href="#/privacy">Privacy notice</a>.
+        </p>
+      </section>
+    </div>
   );
 }

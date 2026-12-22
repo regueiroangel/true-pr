@@ -1,0 +1,45 @@
+# True PR: visual identity
+
+A personal record is a *record*. A bumper plate and an LP are both black rubber discs with a hole in the middle, so True PR draws every exercise as one: each session cuts a groove, and changing gyms cuts the disc in two.
+
+## Logo
+
+One disc, two gyms. The whole inner disc is the record you can beat where you train now. The half ring around it is the part that belonged to another machine.
+
+| File | Use |
+|---|---|
+| `assets/logo/lockup-black.svg`, `lockup-white.svg` | Mark and name, outlined (no font needed) |
+| `assets/logo/mark-black.svg`, `mark-white.svg` | Mark alone |
+| `assets/logo/icon-square.svg` | App icon without rounded corners |
+| `public/icon.svg`, `icon.png`, `apple-touch-icon.png` | Favicon and app icons |
+| `public/og.png` | Social card, 1200 × 630 |
+
+Keep the half ring on the left. Use the mark in black or white only; colour belongs to the field behind it. Never combine it with Hevy's logo.
+
+## Reading a disc
+
+- **Sector**: a gym. The oldest starts at the bottom and time runs clockwise, so with two gyms the old one is on the left.
+- **Radius**: best weight there, relative to the best of all gyms.
+- **Groove**: a session. The first is nearest the hole. Wider means a higher estimated 1RM. White holds the weight record.
+- **Dashed line**: in effective mode, the weight as logged.
+
+The geometry is in `src/lib/disc.ts` and is unit-tested.
+
+## Colour
+
+Each gym is a flat field with square corners, given in this order. Ink is chosen by contrast (`src/lib/color.ts`).
+
+| Field | Hex | Ink |
+|---|---|---|
+| Blue | `#1F4BFF` | white |
+| Red | `#DE2A17` | white |
+| Yellow | `#FFC21A` | black |
+| Green | `#007F55` | white |
+| Pink | `#FF9EC7` | black |
+| No gym | `#C6CBD1` | black |
+
+Everything else is a white wall with black ink. Gym colours are never used for buttons or messages.
+
+## Type
+
+Archivo only. Its width axis carries load: the heaviest number of a group is set at 125% width and lighter ones get narrower, down to 62%.

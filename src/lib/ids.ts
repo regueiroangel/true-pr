@@ -4,9 +4,9 @@ export function newId(prefix: string): string {
   return `${prefix}_${Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** Gym colours, in fixed order (validated for colour-vision deficiency on the app surface). */
-export const GYM_COLORS = ['#1E5AA8', '#C8283B', '#A87A00', '#6A4C93', '#2F8F4E'];
-export const NO_GYM_COLOR = '#8A949A';
+/** Gym colours, in fixed order: competition-plate hues (validated for colour-vision deficiency, all pairs). */
+export const GYM_COLORS = ['#1F4BFF', '#DE2A17', '#FFC21A', '#007F55', '#FF9EC7'];
+export const NO_GYM_COLOR = '#C6CBD1';
 
 export function nextGymColor(used: string[]): string {
   return GYM_COLORS.find((c) => !used.includes(c)) ?? GYM_COLORS[used.length % GYM_COLORS.length];

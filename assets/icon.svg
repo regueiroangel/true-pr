@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#1F2A30"/>
-  <g fill="#F3F5F4">
-    <rect x="14" y="13" width="36" height="6" rx="1.5"/>
-    <rect x="14" y="22" width="36" height="6" rx="1.5"/>
-    <rect x="14" y="31" width="36" height="6" rx="1.5" fill="#1E5AA8"/>
-    <rect x="14" y="40" width="36" height="6" rx="1.5"/>
-    <rect x="14" y="49" width="36" height="3" rx="1.5" opacity=".5"/>
-  </g>
-  <circle cx="54" cy="34" r="4" fill="#C8283B"/>
-  <rect x="30" y="32.5" width="24" height="3" rx="1.5" fill="#C8283B"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><clipPath id="c"><rect width="64" height="64" rx="14"/></clipPath><g clip-path="url(#c)"><path fill="#1F4BFF" d="M0 0h32v64H0z"/><path fill="#DE2A17" d="M32 0h32v64H32z"/><path d="M32 5A27 27 0 0 0 32 59V50.2A18.2 18.2 0 0 1 32 13.8Z"/><path fill-rule="evenodd" d="M32 17.2A14.8 14.8 0 0 0 32 46.8A14.8 14.8 0 0 0 32 17.2ZM32 27.4A4.6 4.6 0 0 1 32 36.6A4.6 4.6 0 0 1 32 27.4Z"/><circle cx="32" cy="32" r="4.6" fill="#fff"/></g></svg>

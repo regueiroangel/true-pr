@@ -1,4 +1,4 @@
-<img src="public/icon.svg" width="64" height="64" alt="">
+<img src="public/icon.svg" width="96" height="96" alt="True PR logo">
 
 # True PR
 
@@ -13,11 +13,18 @@ Hevy compares every set of an exercise, wherever you lifted it. Change gyms and 
 
 True PR is an independent companion app. It is not made, endorsed or operated by Hevy.
 
-> Status: MVP in development for Hevy Labs 2026. Screenshots and the hosted link will be added before submission.
+Live at https://truepr.regueiroangel.tech (not published yet).
+
+![Welcome](docs/screenshots/0-welcome.png)
+![Records by gym](docs/screenshots/1-records.png)
+![One exercise at two gyms](docs/screenshots/2-exercise.png)
+![Comparing two gyms](docs/screenshots/3-compare.png)
+
+*Screenshots use the built-in sample data. Built for Hevy Labs 2026.*
 
 ## How it works
 
-- Static single-page app (Vite, React, TypeScript) plus one serverless function for the OAuth token exchange (`api/auth/[action].ts`).
+- Static single-page app (Vite, React, TypeScript) plus a small Cloudflare Worker for the OAuth token exchange (`server/`).
 - Sign in with Hevy (OAuth). Permissions: **read workouts** and **read exercises**. True PR never writes to your Hevy account.
 - Your workouts are cached in your browser (IndexedDB); gyms, machines and dates in localStorage. No database, no analytics, no tracking. "Disconnect and delete my data" in Settings wipes everything.
 - The refresh token lives in an HttpOnly cookie; the server stores nothing and logs no tokens.
@@ -25,7 +32,7 @@ True PR is an independent companion app. It is not made, endorsed or operated by
 
 ## Run locally
 
-Requires Node 20+.
+Requires Node 22+.
 
 ```sh
 npm install
@@ -51,6 +58,10 @@ Without any configuration, use **Try with sample data** (synthetic, no account).
 
 The app works for up to 10 Hevy accounts before Hevy reviews it.
 
+## Publish
+
+Cloudflare Workers, configured in `wrangler.jsonc`. See [`DEPLOY.md`](DEPLOY.md).
+
 ## Test
 
 ```sh
@@ -65,6 +76,7 @@ Fixtures are synthetic (`tests/fixtures/synthetic.ts`); no real account data is 
 - [`docs/facts.md`](docs/facts.md): what the Hevy docs, rules and API say, with URLs and dates.
 - [`docs/api-notes.md`](docs/api-notes.md): every endpoint True PR calls, with request and response shapes.
 - [`docs/hevy-openapi.json`](docs/hevy-openapi.json): the API spec as fetched on 2026-12-19.
+- [`docs/brand.md`](docs/brand.md): logo, colour, type and how to read a disc.
 - [`DECISIONS.md`](DECISIONS.md): product and technical decisions.
 
 ## Licence

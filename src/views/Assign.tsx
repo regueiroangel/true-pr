@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
+import { Strip } from './Strip';
+import { fieldVars } from '../lib/color';
 import { href } from '../router';
 import { assignWorkout, findOverlaps, localDate } from '../lib/assign';
 import { newId } from '../lib/ids';
@@ -56,11 +58,16 @@ export function Assign() {
     <div className="page">
       <div className="page-head">
         <h1>Where you trained</h1>
-        <p className="muted">
+        <p>
           Date ranges assign workouts to gyms. Both dates are included. If ranges overlap, the one that starts later wins. A choice on a single workout
           beats any range.
         </p>
       </div>
+
+      <Strip
+        items={assigned.map(({ w, a, date }) => ({ id: w.id, date, color: gym(a.gymId ?? 'none').color, name: gym(a.gymId ?? 'none').name }))}
+        mark={config.rules.length === 0 ? suggestions[0]?.date : null}
+      />
 
       {suggestions.length > 0 && <Suggestion />}
 
@@ -69,7 +76,7 @@ export function Assign() {
         {config.rules.length === 0 && <p className="muted">No ranges yet. Add one per gym, for example “Old gym, until 7 Sep 2026”.</p>}
         <ul className="rulelist">
           {config.rules.map((r) => (
-            <li key={r.id} className="rule" style={{ ['--gym' as string]: gym(r.gymId).color }}>
+            <li key={r.id} className="rule" style={fieldVars(gym(r.gymId).color)}>
               <label>
                 Gym
                 <select value={r.gymId} onChange={(e) => updateRule(r.id, { gymId: e.target.value })}>
@@ -88,7 +95,7 @@ export function Assign() {
                 To
                 <input type="date" value={r.to ?? ''} onChange={(e) => updateRule(r.id, { to: e.target.value || null })} />
               </label>
-              <span className="rule-desc muted small">
+              <span className="rule-desc small">
                 {r.from ? day(r.from) : 'Any time before'} to {r.to ? day(r.to) : 'now'}
                 {r.from && r.to && r.to < r.from ? '. “To” is before “From”: this range matches nothing.' : ''}
               </span>
@@ -169,7 +176,11 @@ function Suggestion() {
   const s = suggestions[0];
   const [before, setBefore] = useState(config.gyms[0]?.id ?? '');
   const [after, setAfter] = useState(config.gyms[1]?.id ?? config.gyms[0]?.id ?? '');
-  const already = config.rules.some((r) => r.from === s.date || r.to === prevDay(s.date));
+  // Any range that starts or ends between the last session before the drop and the drop describes this change.
+  const last = s.exercises.reduce((m, e) => (e.beforeDate > m ? e.beforeDate : m), '');
+  const already = config.rules.some((r) => (r.from != null && r.from > last && r.from <= s.date) || (r.to != null && r.to >= last && r.to < s.date));
+
+  if (already) return null; // answered
 
   function apply() {
     const now = Date.now();
@@ -198,9 +209,7 @@ function Suggestion() {
           </li>
         ))}
       </ul>
-      {already ? (
-        <p className="muted small">You already have a range starting or ending at this date.</p>
-      ) : config.gyms.length < 2 ? (
+      {config.gyms.length < 2 ? (
         <p className="muted small">
           Add a second gym to split your history here. <a href={href('gyms')}>Add gym</a>
         </p>

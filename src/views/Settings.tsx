@@ -32,7 +32,7 @@ export function Settings() {
   }
 
   return (
-    <div className="page narrow">
+    <div className="page">
       <div className="page-head">
         <h1>Settings</h1>
       </div>
@@ -106,7 +106,10 @@ export function Settings() {
             The True PR server only exchanges the sign-in code with Hevy and refreshes your session. Your refresh token is kept in an HttpOnly cookie in this
             browser; the server stores nothing and logs no tokens.
           </li>
-          <li>No data is shared with anyone else or used to train AI models.</li>
+          <li>No data is sold, used for advertising or used to train AI models. Cloudflare hosts the site.</li>
+          <li>
+            <a href="#/privacy">Full privacy notice</a>
+          </li>
           <li>To revoke access at any time, open Hevy, then Profile, Settings, “Apps and AI plugins”.</li>
         </ul>
         <button

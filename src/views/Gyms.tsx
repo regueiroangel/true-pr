@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
 import { href } from '../router';
-import { GymTag } from './parts';
+import { fieldVars } from '../lib/color';
+import { loadWidth } from '../lib/disc';
 import { newId, nextGymColor } from '../lib/ids';
 import { num } from '../lib/format';
 import { assignWorkout } from '../lib/assign';
@@ -33,7 +34,7 @@ export function Gyms() {
     <div className="page">
       <div className="page-head">
         <h1>Gyms and machines</h1>
-        <p className="muted">A gym groups workouts. A machine entry says how one exercise loads at one gym. Exercises without an entry count as logged.</p>
+        <p>A gym groups workouts. A machine entry says how one exercise loads at one gym. Exercises without an entry count as logged.</p>
       </div>
       <form className="inline-form" onSubmit={add}>
         <label className="sr-only" htmlFor="gym-name">
@@ -47,7 +48,7 @@ export function Gyms() {
       {config.gyms.length === 0 && <p className="empty">No gyms yet. Add the gym you train at now, and the one you trained at before.</p>}
       <div className="gymlist">
         {config.gyms.map((g) => (
-          <GymCard key={g.id} g={g} count={counts.get(g.id) ?? 0} titles={titles} />
+          <GymCard key={g.id} g={g} count={counts.get(g.id) ?? 0} titles={titles} of={Math.max(...config.gyms.map((x) => counts.get(x.id) ?? 0))} />
         ))}
       </div>
       {(counts.get('none') ?? 0) > 0 && config.gyms.length > 0 && (
@@ -59,7 +60,7 @@ export function Gyms() {
   );
 }
 
-function GymCard({ g, count, titles }: { g: Gym; count: number; titles: Record<string, string> }) {
+function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Record<string, string>; of: number }) {
   const { config, setConfig } = useApp();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(g.name);
@@ -84,7 +85,7 @@ function GymCard({ g, count, titles }: { g: Gym; count: number; titles: Record<s
   }
 
   return (
-    <section className="gymcard" style={{ ['--gym' as string]: g.color }}>
+    <section className="gymcard" style={fieldVars(g.color)}>
       {editing ? (
         <form className="stack-form" onSubmit={save}>
           <label>
@@ -96,31 +97,21 @@ function GymCard({ g, count, titles }: { g: Gym; count: number; titles: Record<s
             <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Address, opening hours, anything" />
           </label>
           <div className="row">
-            <button className="btn btn-primary" type="submit">
+            <button className="btn btn-ink" type="submit">
               Save gym
             </button>
-            <button className="btn" type="button" onClick={() => setEditing(false)}>
+            <button className="btn btn-ink" type="button" onClick={() => setEditing(false)}>
               Cancel
             </button>
           </div>
         </form>
       ) : (
         <header>
-          <h2>
-            <GymTag name={g.name} color={g.color} />
-          </h2>
-          <span className="muted small">{count} workouts</span>
-          <div className="row">
-            <button className="btn btn-small" onClick={() => setEditing(true)}>
-              Edit
-            </button>
-            <button className="btn btn-small btn-danger" onClick={remove}>
-              Delete
-            </button>
-          </div>
+          <h2 style={{ fontStretch: `${loadWidth(of ? count / of : 1)}%` }}>{g.name}</h2>
+          <p>{count} workouts</p>
         </header>
       )}
-      {g.notes && !editing && <p className="muted">{g.notes}</p>}
+      {g.notes && !editing && <p>{g.notes}</p>}
       {equipment.length > 0 ? (
         <table className="equip-table">
           <thead>
@@ -136,14 +127,24 @@ function GymCard({ g, count, titles }: { g: Gym; count: number; titles: Record<s
                 <td>
                   <a href={href('exercise', e.templateId)}>{titles[e.templateId] ?? e.templateId}</a>
                 </td>
-                <td>{e.machine || <span className="muted">unnamed</span>}</td>
+                <td>{e.machine || 'unnamed'}</td>
                 <td>{num(e.factor, 3)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       ) : (
-        <p className="muted small">No machines described. Open an exercise to describe the machine you use for it here.</p>
+        <p>No machines described. Open an exercise to describe the machine you use for it here.</p>
+      )}
+      {!editing && (
+        <div className="row">
+            <button className="btn btn-small btn-ink" onClick={() => setEditing(true)}>
+              Edit
+            </button>
+            <button className="btn btn-small btn-ink" onClick={remove}>
+              Delete
+            </button>
+        </div>
       )}
     </section>
   );

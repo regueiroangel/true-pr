@@ -8,7 +8,9 @@ import { Gyms } from './views/Gyms';
 import { Assign } from './views/Assign';
 import { Compare } from './views/Compare';
 import { Settings } from './views/Settings';
+import { Privacy } from './views/Privacy';
 import { SyncBar } from './views/SyncBar';
+import { Mark } from './views/Logo';
 
 const NAV: Array<[string, string]> = [
   ['records', 'Records'],
@@ -38,7 +40,8 @@ export function App() {
   if (!app.ready) return <div className="boot" aria-busy="true" />;
 
   let view;
-  if (!hasData || section === '' || section === 'sync') {
+  if (section === 'privacy') view = <Privacy />;
+  else if (!hasData || section === '' || section === 'sync') {
     view = hasData && section !== 'sync' ? <Records /> : <Welcome />;
   } else if (section === 'exercise' && route.path[1]) view = <ExerciseView templateId={route.path[1]} />;
   else if (section === 'gyms') view = <Gyms />;
@@ -49,18 +52,20 @@ export function App() {
 
   const active = section === 'exercise' || section === '' ? 'records' : section;
 
+  const onWelcome = section !== 'privacy' && (!hasData || section === 'sync');
+
   return (
-    <div className="shell">
+    <div className={`shell${onWelcome ? ' shell-welcome' : ''}`}>
       <header className="topbar">
         <a className="brand" href={hasData ? href('records') : '#/'}>
-          <img src="/icon.svg" alt="" width="28" height="28" />
+          <Mark size={34} />
           <span>True PR</span>
         </a>
         {hasData && (
           <nav className="nav" aria-label="Main">
             {NAV.map(([key, label]) => (
-              <a key={key} href={href(key)} aria-current={active === key ? 'page' : undefined}>
-                {label}
+              <a key={key} href={href(key)} aria-current={active === key ? 'page' : undefined} data-label={label}>
+                <span>{label}</span>
               </a>
             ))}
           </nav>
@@ -69,9 +74,13 @@ export function App() {
       <SyncBar />
       <main className="main">{view}</main>
       <footer className="foot">
+        <Mark size={72} />
         <p>
-          True PR is an independent companion app for Hevy. It is not made, endorsed or operated by Hevy. Your data stays in this browser.{' '}
-          <a href={href('settings')}>Privacy and data</a> <a href="https://github.com/regueiroangel/true-pr">Source code</a>
+          True PR is an independent companion app for Hevy. It is not made, endorsed or operated by Hevy. Your data stays in this browser.
+        </p>
+        <p className="foot-links">
+          <a href={href('privacy')}>Privacy</a>
+          <a href="https://github.com/regueiroangel/true-pr">Source code</a>
         </p>
       </footer>
     </div>

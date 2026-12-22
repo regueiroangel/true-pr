@@ -1,14 +1,23 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
-import { href } from '../router';
-import { GymTag, Rec } from './parts';
+import { artName, href, setArt } from '../router';
+import { GymTag, Load } from './parts';
 import { Setup } from './Setup';
-import { NO_GYM_KEY, type ExerciseSummary } from '../lib/records';
-import { weight } from '../lib/format';
+import { Disc, fieldBackground } from './Disc';
+import { NO_GYM_KEY, sessionSeries, type ExerciseSummary, type SetRow } from '../lib/records';
+import { byAge, discParts } from '../lib/disc';
+import { fieldVars } from '../lib/color';
+import { day, weight } from '../lib/format';
 import { E1RM_FORMULA_LABEL } from '../lib/e1rm';
 
+/** How far apart the best weights are across gyms: 0 = one gym, close to 1 = very different machines. */
+function spread(s: ExerciseSummary): number {
+  const v = s.byGym.map((g) => g.raw.bestWeight?.value ?? 0).filter(Boolean);
+  return v.length > 1 ? 1 - Math.min(...v) / Math.max(...v) : 0;
+}
+
 export function Records() {
-  const { summaries, config, gym, workouts } = useApp();
+  const { summaries, config, gym, workouts, rows } = useApp();
   const [q, setQ] = useState('');
   const [onlyMixed, setOnlyMixed] = useState(false);
   const currentGym = useMemo(() => {
@@ -16,17 +25,20 @@ export function Records() {
     return latest?.gymKey ?? null;
   }, [summaries]);
 
-  const list = summaries.filter((s) => (!q || s.title.toLowerCase().includes(q.toLowerCase())) && (!onlyMixed || s.byGym.length > 1));
+  const filtered = summaries.filter((s) => (!q || s.title.toLowerCase().includes(q.toLowerCase())) && (!onlyMixed || s.byGym.length > 1));
   const mixedCount = summaries.filter((s) => s.byGym.length > 1).length;
+  // The record that a change of gym distorts most hangs first, and larger.
+  const lead = q ? undefined : filtered.reduce<ExerciseSummary | undefined>((a, s) => (spread(s) > (a ? spread(a) : 0) ? s : a), undefined);
+  const list = lead ? [lead, ...filtered.filter((s) => s !== lead)] : filtered;
 
   return (
-    <div className="page">
+    <div className="page page-wide">
       <Setup />
       <div className="page-head">
         <h1>Records by gym</h1>
-        <p className="muted">
-          {workouts.length} workouts, {summaries.length} weighted exercises. Estimated 1RM uses {E1RM_FORMULA_LABEL}.{' '}
-          {config.includeWarmups ? 'Warm-up sets included.' : 'Warm-up sets excluded.'}
+        <p>
+          {workouts.length} workouts, {summaries.length} weighted exercises. Each disc is an exercise, each colour a gym, each groove a session. The
+          larger the disc, the heavier your best weight there.
         </p>
       </div>
       <div className="filters">
@@ -41,60 +53,73 @@ export function Records() {
       {list.length === 0 ? (
         <p className="empty">{q ? `No exercise matches “${q}”.` : 'No weighted sets yet. Log a workout with weight and reps in Hevy, then sync.'}</p>
       ) : (
-        <ul className="exlist">
+        <ul className="wall">
           {list.map((s) => (
-            <ExerciseRow key={s.templateId} s={s} currentGym={currentGym} unit={config.unit} gym={gym} />
+            <Poster key={s.templateId} s={s} rows={rows} currentGym={currentGym} unit={config.unit} gym={gym} lead={s === lead} />
           ))}
         </ul>
       )}
+      <p className="muted small">
+        Estimated 1RM uses {E1RM_FORMULA_LABEL}. {config.includeWarmups ? 'Warm-up sets included.' : 'Warm-up sets excluded.'}
+      </p>
     </div>
   );
 }
 
-function ExerciseRow({ s, currentGym, unit, gym }: { s: ExerciseSummary; currentGym: string | null; unit: 'kg' | 'lbs'; gym: ReturnType<typeof useApp>['gym'] }) {
+interface PosterProps {
+  s: ExerciseSummary;
+  rows: SetRow[];
+  currentGym: string | null;
+  unit: 'kg' | 'lbs';
+  gym: ReturnType<typeof useApp>['gym'];
+  lead: boolean;
+}
+
+function Poster({ s, rows, currentGym, unit, gym, lead }: PosterProps) {
   const overallGym = s.overallGymKey.bestWeight;
   const here = s.byGym.find((g) => g.gymKey === currentGym);
   const stale = s.byGym.length > 1 && overallGym && here && overallGym !== currentGym && currentGym !== NO_GYM_KEY;
+  const gyms = byAge(s.byGym);
+  const series = useMemo(() => sessionSeries(rows, s.templateId), [rows, s.templateId]);
+  const parts = useMemo(() => discParts(byAge(s.byGym), series, gym), [s, series, gym]);
+  const max = s.overall.bestWeight?.value ?? 0;
+
   return (
-    <li className="exrow">
-      <a className="exrow-link" href={href('exercise', s.templateId)}>
-        <div className="exrow-head">
-          <h3>{s.title}</h3>
-          {s.equipment && <span className="muted small">{s.equipment.replace('_', ' ')}</span>}
+    <li className={`poster${lead ? ' poster-lead' : ''}`}>
+      <a href={href('exercise', s.templateId)} onClick={() => setArt(s.templateId)}>
+        <div className={`art art-${Math.min(gyms.length, 3)}`} style={{ background: fieldBackground(parts) }}>
+          <div className="art-disc" style={{ viewTransitionName: artName(s.templateId) }}>
+            <Disc parts={parts} maxGrooves={lead ? 48 : 22} />
+          </div>
+          {gyms.length < 3 &&
+            gyms.map((g) => (
+              <div className="art-text" key={g.gymKey} style={fieldVars(gym(g.gymKey).color)}>
+                <span>{gym(g.gymKey).name}</span>
+                {g.raw.bestWeight && <Load value={g.raw.bestWeight.value} of={max} unit={unit} />}
+              </div>
+            ))}
         </div>
+        <h2>{s.title}</h2>
         {stale && here?.raw.bestWeight && s.overall.bestWeight && (
           <p className="verdict">
-            A gym-blind tracker shows {weight(s.overall.bestWeight.value, unit)}, set at {gym(overallGym).name}. At {gym(currentGym!).name} your best is{' '}
+            One record for all gyms would say {weight(s.overall.bestWeight.value, unit)}. At {gym(currentGym!).name}, the one to beat is{' '}
             {weight(here.raw.bestWeight.value, unit)}.
           </p>
         )}
-        <div className="gymcols">
-          {s.byGym.map((g) => {
-            const info = gym(g.gymKey);
-            return (
-              <div className="gymcol" key={g.gymKey} style={{ ['--gym' as string]: info.color }}>
-                <div className="gymcol-head">
-                  <GymTag name={info.name} color={info.color} gymKey={g.gymKey} />
-                  {g.equipment.machine && <span className="muted small">{g.equipment.machine}</span>}
-                </div>
-                <dl className="mini">
-                  <div>
-                    <dt>Best weight</dt>
-                    <dd>
-                      <Rec hit={g.raw.bestWeight} unit={unit} kind="weight" />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Best e1RM</dt>
-                    <dd>
-                      <Rec hit={g.raw.bestE1rm} unit={unit} kind="e1rm" />
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            );
-          })}
-        </div>
+        <dl className="caption">
+          {gyms.map((g) => (
+            <div key={g.gymKey}>
+              <dt>
+                <GymTag name={gym(g.gymKey).name} color={gym(g.gymKey).color} gymKey={g.gymKey} />
+                {g.equipment.machine && <span className="muted"> {g.equipment.machine}</span>}
+              </dt>
+              <dd>
+                {g.raw.bestWeight ? `${weight(g.raw.bestWeight.weightKg, unit)} × ${g.raw.bestWeight.reps} on ${day(g.raw.bestWeight.date)}` : '–'}
+                {g.raw.bestE1rm && <span className="nowrap">, e1RM {weight(g.raw.bestE1rm.value, unit)}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </a>
     </li>
   );

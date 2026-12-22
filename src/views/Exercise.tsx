@@ -1,7 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state';
-import { href } from '../router';
-import { GymTag, Rec } from './parts';
+import { artName, href } from '../router';
+import { GymTag, Load, Rec } from './parts';
+import { Disc } from './Disc';
+import { followLight } from './light';
+import { byAge, discParts, type DiscPart } from '../lib/disc';
+import { fieldVars } from '../lib/color';
 import { HistoryChart } from './Chart';
 import { NO_GYM_KEY, sessionSeries, type GymExerciseRecords } from '../lib/records';
 import { findEquipment, isValidFactor } from '../lib/effective';
@@ -13,7 +17,10 @@ export function ExerciseView({ templateId }: { templateId: string }) {
   const { summaries, rows, config, gym } = useApp();
   const s = summaries.find((x) => x.templateId === templateId);
   const [mode, setMode] = useState<'raw' | 'effective'>('raw');
+  const [active, setActive] = useState<string | null>(null);
   const series = useMemo(() => sessionSeries(rows, templateId), [rows, templateId]);
+  const gyms = useMemo(() => (s ? byAge(s.byGym) : []), [s]);
+  const parts = useMemo(() => discParts(gyms, series, gym, mode), [gyms, series, gym, mode]);
 
   if (!s) {
     return (
@@ -28,113 +35,187 @@ export function ExerciseView({ templateId }: { templateId: string }) {
   const anyCalibrated = s.byGym.some((g) => g.equipment.calibrated);
   const factorOf = (k: string) => s.byGym.find((g) => g.gymKey === k)?.equipment.factor ?? 1;
   const points = series.map((p) => ({ ...p, value: mode === 'effective' ? p.e1rm * factorOf(p.gymKey) : p.e1rm }));
+  const lit = active ? series.find((p) => p.workoutId === active) : undefined;
 
   return (
-    <div className="page">
-      <p className="crumb">
-        <a href={href('records')}>Records</a>
+    <div className="page page-flush">
+      <div className="exercise-head">
+        <div>
+          <p className="crumb">
+            <a href={href('records')}>All records</a>
+          </p>
+          <h1>{s.title}</h1>
+        </div>
+        <div className="exercise-mode">
+          <div className="seg" role="radiogroup" aria-label="Load shown">
+            <button role="radio" aria-checked={mode === 'raw'} className={mode === 'raw' ? 'on' : ''} onClick={() => setMode('raw')}>
+              Logged weight
+            </button>
+            <button role="radio" aria-checked={mode === 'effective'} className={mode === 'effective' ? 'on' : ''} onClick={() => setMode('effective')} disabled={!anyCalibrated}>
+              Effective load (your estimate)
+            </button>
+          </div>
+          {!anyCalibrated && <p className="muted small">Describe a machine below to see effective load.</p>}
+        </div>
+      </div>
+
+      <Stage gyms={gyms} parts={parts} mode={mode} active={active} onActive={setActive} artOf={templateId} />
+      <p className="readout" aria-live="off">
+        {lit ? (
+          <>
+            <strong>
+              {weight(lit.topWeight, config.unit)} × {lit.reps}
+            </strong>{' '}
+            on {day(lit.date)} at {gym(lit.gymKey).name}, e1RM {weight(lit.e1rm, config.unit)}
+            {mode === 'effective' && ` (≈ ${weight(lit.e1rm * factorOf(lit.gymKey), config.unit)} effective)`}
+          </>
+        ) : mode === 'effective' ? (
+          'The disc is the effective load. The dashed line is the weight you logged.'
+        ) : (
+          'Point at a groove to see its session. Wider grooves are stronger sessions; the white one holds the weight record.'
+        )}
       </p>
-      <div className="page-head">
-        <h1>{s.title}</h1>
-        <p className="muted">
-          {s.byGym.length === 1 ? 'Done at one gym.' : `Done at ${s.byGym.length} gyms. Records below are kept apart.`}
-        </p>
-      </div>
 
-      <div className="seg" role="radiogroup" aria-label="Load shown">
-        <button role="radio" aria-checked={mode === 'raw'} className={mode === 'raw' ? 'on' : ''} onClick={() => setMode('raw')}>
-          Logged weight
-        </button>
-        <button role="radio" aria-checked={mode === 'effective'} className={mode === 'effective' ? 'on' : ''} onClick={() => setMode('effective')} disabled={!anyCalibrated}>
-          Effective load (your estimate)
-        </button>
-      </div>
-      {!anyCalibrated && <p className="muted small">Set a load factor for a machine below to see effective load.</p>}
+      <HistoryChart
+        points={points}
+        gym={gym}
+        unit={config.unit}
+        active={active}
+        onActive={setActive}
+        label={`Best estimated 1RM per session (${config.unit}${mode === 'effective' ? ', effective' : ''})`}
+      />
 
-      <HistoryChart points={points} gym={gym} unit={config.unit} label={`Best estimated 1RM per session (${config.unit}${mode === 'effective' ? ', effective' : ''})`} />
-
-      <div className="gympanels">
-        {s.byGym.map((g) => (
-          <GymPanel key={g.gymKey} g={g} mode={mode} />
-        ))}
-      </div>
-
-      <details className="table-view">
-        <summary>Sessions as a table ({series.length})</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Gym</th>
-              <th>Best set</th>
-              <th>e1RM</th>
-              {anyCalibrated && <th>Effective e1RM</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {[...series].reverse().map((p) => (
-              <tr key={p.workoutId}>
-                <td>{day(p.date)}</td>
-                <td>{gym(p.gymKey).name}</td>
-                <td>
-                  {weight(p.topWeight, config.unit)} × {p.reps}
-                </td>
-                <td>{weight(p.e1rm, config.unit)}</td>
-                {anyCalibrated && <td>≈ {weight(p.e1rm * factorOf(p.gymKey), config.unit)}</td>}
-              </tr>
+      <div className="below">
+        <section>
+          <h2>Machines</h2>
+          <div className="machines">
+            {gyms.map((g) => (
+              <div key={g.gymKey} className="machine">
+                <GymTag name={gym(g.gymKey).name} color={gym(g.gymKey).color} gymKey={g.gymKey} />
+                {g.gymKey === NO_GYM_KEY ? (
+                  <p>
+                    These workouts are not assigned to a gym. <a href={href('assign')}>Set dates</a>
+                  </p>
+                ) : (
+                  <EquipmentEditor gymId={g.gymKey} templateId={g.templateId} />
+                )}
+              </div>
             ))}
-          </tbody>
-        </table>
-      </details>
-      <p className="muted small">Estimated 1RM: {E1RM_FORMULA_LABEL}. Effective load = logged weight × the factor you set. It is your estimate, not a measurement.</p>
+          </div>
+        </section>
+
+        <details className="table-view">
+          <summary>Sessions as a table ({series.length})</summary>
+          <div className="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Gym</th>
+                  <th>Best set</th>
+                  <th>e1RM</th>
+                  {anyCalibrated && <th>Effective e1RM</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {[...series].reverse().map((p) => (
+                  <tr key={p.workoutId}>
+                    <td className="nowrap">{day(p.date)}</td>
+                    <td>
+                      <GymTag name={gym(p.gymKey).name} color={gym(p.gymKey).color} gymKey={p.gymKey} />
+                    </td>
+                    <td>
+                      {weight(p.topWeight, config.unit)} × {p.reps}
+                    </td>
+                    <td>{weight(p.e1rm, config.unit)}</td>
+                    {anyCalibrated && <td>≈ {weight(p.e1rm * factorOf(p.gymKey), config.unit)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <p className="muted small">Estimated 1RM: {E1RM_FORMULA_LABEL}. Effective load = logged weight × the factor you set. It is your estimate, not a measurement.</p>
+      </div>
     </div>
   );
 }
 
-function GymPanel({ g, mode }: { g: GymExerciseRecords; mode: 'raw' | 'effective' }) {
+interface StageProps {
+  gyms: GymExerciseRecords[];
+  parts: DiscPart[];
+  mode: 'raw' | 'effective';
+  active?: string | null;
+  onActive?: (id: string | null) => void;
+  artOf?: string;
+  compact?: boolean;
+}
+
+/** One field per gym with its records. Two gyms share a disc across the seam; otherwise each field has its own. */
+export function Stage({ gyms, parts, mode, active, onActive, artOf, compact }: StageProps) {
   const { config, gym } = useApp();
-  const info = gym(g.gymKey);
-  const rec = mode === 'effective' ? g.effective : g.raw;
-  const eff = mode === 'effective' && g.equipment.calibrated && g.equipment.factor !== 1;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => followLight(ref.current), []);
+  const best = Math.max(...gyms.map((g) => g[mode].bestWeight?.value ?? 0));
+  const shared = gyms.length === 2;
+
   return (
-    <section className="gympanel" style={{ ['--gym' as string]: info.color }}>
-      <header>
-        <GymTag name={info.name} color={info.color} gymKey={g.gymKey} />
-        <span className="muted small">
-          {g.sessionCount} sessions, {day(g.firstDate)} to {day(g.lastDate)}
-        </span>
-      </header>
-      <dl className="records">
-        <div>
-          <dt>Best weight</dt>
-          <dd>
-            <Rec hit={rec.bestWeight} unit={config.unit} kind="weight" effective={eff} />
-          </dd>
+    <div className={`stage stage-${Math.min(gyms.length, 3)}${compact ? ' stage-compact' : ''}`} ref={ref}>
+      {shared && (
+        <div className="stage-disc" style={{ viewTransitionName: artOf ? artName(artOf) : undefined }}>
+          <Disc parts={parts} maxGrooves={64} active={active} onActive={onActive} label={parts.map((p) => `${p.name}: ${p.sessions.length} sessions`).join('. ')} />
         </div>
-        <div>
-          <dt>Best estimated 1RM</dt>
-          <dd>
-            <Rec hit={rec.bestE1rm} unit={config.unit} kind="e1rm" effective={eff} />
-          </dd>
-        </div>
-        <div>
-          <dt>Best set volume</dt>
-          <dd>
-            <Rec hit={rec.bestVolume} unit={config.unit} kind="volume" effective={eff} />
-          </dd>
-        </div>
-      </dl>
-      {mode === 'effective' && !g.equipment.calibrated && g.gymKey !== NO_GYM_KEY && (
-        <p className="muted small">No factor set here, so effective = logged (1.0). Set one below to compare.</p>
       )}
-      {g.gymKey === NO_GYM_KEY ? (
-        <p className="muted small">
-          These workouts are not assigned to a gym. <a href={href('assign')}>Set dates</a>
-        </p>
-      ) : (
-        <EquipmentEditor gymId={g.gymKey} templateId={g.templateId} />
-      )}
-    </section>
+      {gyms.map((g, i) => {
+        const info = gym(g.gymKey);
+        const rec = g[mode];
+        const eff = mode === 'effective' && g.equipment.calibrated && g.equipment.factor !== 1;
+        return (
+          <section key={g.gymKey} className="field" style={fieldVars(info.color)}>
+            {!shared && (
+              <div className="field-disc" style={{ viewTransitionName: artOf && gyms.length === 1 ? artName(artOf) : undefined }}>
+                <Disc parts={[parts[i]]} maxGrooves={64} active={active} onActive={onActive} label={`${info.name}: ${g.sessionCount} sessions`} />
+              </div>
+            )}
+            <div className="field-text">
+              <header>
+                <h2>{info.name}</h2>
+                <p>
+                  {g.equipment.machine && <>{g.equipment.machine}. </>}
+                  {g.sessionCount} sessions, <span className="nowrap">{day(g.firstDate)}</span> to <span className="nowrap">{day(g.lastDate)}</span>.
+                </p>
+              </header>
+              <dl>
+                <div className="field-best">
+                  <dt>Best weight</dt>
+                  <dd>
+                    {rec.bestWeight ? <Load value={rec.bestWeight.value} of={best} unit={config.unit} approx={eff} /> : '–'}
+                    {rec.bestWeight && (
+                      <span className="rec-set">
+                        {weight(rec.bestWeight.weightKg, config.unit)} × {rec.bestWeight.reps} on <span className="nowrap">{day(rec.bestWeight.date)}</span>
+                      </span>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Best estimated 1RM</dt>
+                  <dd>
+                    <Rec hit={rec.bestE1rm} unit={config.unit} kind="e1rm" effective={eff} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Best set volume</dt>
+                  <dd>
+                    <Rec hit={rec.bestVolume} unit={config.unit} kind="volume" effective={eff} />
+                  </dd>
+                </div>
+              </dl>
+              {mode === 'effective' && !g.equipment.calibrated && g.gymKey !== NO_GYM_KEY && <p className="small">No load factor set here, so this is the logged weight.</p>}
+            </div>
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -172,7 +253,7 @@ export function EquipmentEditor({ gymId, templateId }: { gymId: string; template
             {existing.notes ? <span className="muted">. {existing.notes}</span> : null}
           </p>
         ) : (
-          <p className="muted small">Machine not described. Load factor 1.0 (logged weight as is).</p>
+          <p className="muted">Machine not described. Load factor 1.0 (logged weight as is).</p>
         )}
         <button className="btn btn-small" onClick={() => setOpen(true)}>
           {existing ? 'Edit machine' : 'Describe machine'}

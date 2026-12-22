@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useApp } from '../state';
 import { href } from '../router';
 import { GymTag, Rec } from './parts';
-import { comparable, type GymExerciseRecords, type RecordSet } from '../lib/records';
+import { Stage } from './Exercise';
+import { discParts } from '../lib/disc';
+import { comparable, sessionSeries, type GymExerciseRecords, type RecordSet } from '../lib/records';
 import { day, num, pct } from '../lib/format';
 
 type Kind = 'bestWeight' | 'bestE1rm' | 'bestVolume';
@@ -13,7 +15,7 @@ const ROWS: Array<[Kind, string, 'weight' | 'e1rm' | 'volume']> = [
 ];
 
 export function Compare() {
-  const { summaries, config, gym } = useApp();
+  const { summaries, config, gym, rows } = useApp();
   const multi = summaries.filter((s) => s.byGym.length > 1);
   const pool = multi.length ? multi : summaries;
   const [tid, setTid] = useState(pool[0]?.templateId ?? '');
@@ -24,15 +26,19 @@ export function Compare() {
   const a = s?.byGym.find((g) => g.gymKey === (aKey && keys.includes(aKey) ? aKey : keys[1] ?? keys[0]));
   const b = s?.byGym.find((g) => g.gymKey === (bKey && keys.includes(bKey) ? bKey : keys[0]));
 
+  const series = useMemo(() => (s ? sessionSeries(rows, s.templateId) : []), [rows, s]);
+
   if (!s) return <div className="page"><p className="empty">Nothing to compare yet.</p></div>;
 
   const cmp = a && b ? comparable(a, b) : 'no';
+  const mode = cmp === 'effective' ? 'effective' : 'raw';
+  const pair = a && b && a !== b ? [a, b] : null;
 
   return (
     <div className="page">
       <div className="page-head">
         <h1>Compare two gyms</h1>
-        <p className="muted">Same exercise, two gyms, side by side. Logged numbers from different machines are not comparable unless you describe both machines.</p>
+        <p>Same exercise, two gyms, side by side. Logged numbers from different machines are not comparable unless you describe both machines.</p>
       </div>
       <div className="compare-pick">
         <label>
@@ -70,11 +76,12 @@ export function Compare() {
       {a && b && (
         <>
           <Verdict cmp={cmp} a={a} b={b} />
+          {pair && <Stage gyms={pair} parts={discParts(pair, series, gym, mode)} mode={mode} compact />}
           <div className="compare-grid" role="table" aria-label={`${s.title}: ${gym(a.gymKey).name} compared with ${gym(b.gymKey).name}`}>
             <div className="cg-row cg-head" role="row">
               <span role="columnheader" />
-              <span role="columnheader" style={{ ['--gym' as string]: gym(a.gymKey).color }}><GymTag name={gym(a.gymKey).name} color={gym(a.gymKey).color} gymKey={a.gymKey} /></span>
-              <span role="columnheader" style={{ ['--gym' as string]: gym(b.gymKey).color }}><GymTag name={gym(b.gymKey).name} color={gym(b.gymKey).color} gymKey={b.gymKey} /></span>
+              <span role="columnheader"><GymTag name={gym(a.gymKey).name} color={gym(a.gymKey).color} gymKey={a.gymKey} /></span>
+              <span role="columnheader"><GymTag name={gym(b.gymKey).name} color={gym(b.gymKey).color} gymKey={b.gymKey} /></span>
               <span role="columnheader">B compared with A</span>
             </div>
             <Row label="Machine" a={a.equipment.machine ?? 'not described'} b={b.equipment.machine ?? 'not described'} />
@@ -96,19 +103,28 @@ export function Compare() {
 
 function Verdict({ cmp, a, b }: { cmp: 'same' | 'effective' | 'no'; a: GymExerciseRecords; b: GymExerciseRecords }) {
   const { gym } = useApp();
-  if (cmp === 'same') return <p className="callout">Same gym on both sides.</p>;
+  if (cmp === 'same') return (
+      <div className="verdict-big">
+        <h2>Same gym on both sides</h2>
+        <p>Pick two different gyms to compare.</p>
+      </div>
+    );
   if (cmp === 'effective')
     return (
-      <p className="callout callout-ok">
-        Both machines are described, so effective numbers are compared. They depend on the load factors you entered: treat the difference as an estimate.
-      </p>
+      <div className="verdict-big">
+        <h2>Comparable, as an estimate</h2>
+        <p>Both machines are described, so the disc and the last rows use effective load. They depend on the load factors you entered.</p>
+      </div>
     );
   const missing = [a, b].filter((g) => !g.equipment.calibrated).map((g) => gym(g.gymKey).name);
   return (
-    <p className="callout callout-warn">
-      Not comparable. Logged weights at {gym(a.gymKey).name} and {gym(b.gymKey).name} come from different equipment. Describe the machine at{' '}
+    <div className="verdict-big">
+      <h2>Not comparable</h2>
+      <p>
+      Logged weights at {gym(a.gymKey).name} and {gym(b.gymKey).name} come from different equipment. Describe the machine at{' '}
       {missing.join(' and ')} (on the <a href={href('exercise', a.templateId)}>exercise page</a>) to compare effective load.
-    </p>
+      </p>
+    </div>
   );
 }
 
