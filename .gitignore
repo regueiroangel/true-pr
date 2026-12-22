@@ -9,3 +9,5 @@ coverage/
 # never commit real Hevy exports or captures
 real-data/
 *.local.json
+.wrangler/
+.dev.vars

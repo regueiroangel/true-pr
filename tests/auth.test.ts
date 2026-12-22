@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handleAuth, parseCookies, TOKEN_URL } from '../api/auth/[action]';
+import { handleAuth, parseCookies, TOKEN_URL } from '../server/auth';
 
 const env = { HEVY_CLIENT_ID: 'cid', HEVY_CLIENT_SECRET: 'csecret', HEVY_REDIRECT_URI: 'https://truepr.example/api/auth/callback' };
 const base = 'https://truepr.example/api/auth';

@@ -1,5 +1,5 @@
 /**
- * True PR OAuth backend: one stateless serverless function.
+ * True PR OAuth backend: stateless handlers, run by server/worker.ts and by the Vite dev server.
  *
  *   GET  /api/auth/start     -> redirect to Hevy's consent screen (sets a state cookie)
  *   GET  /api/auth/callback  -> verify state, exchange the code, set HttpOnly cookies, redirect to the app
@@ -218,13 +218,4 @@ export async function handleAuth(req: Request, env: AuthEnv, fetchImpl: FetchLik
   }
 
   return json(404, { error: 'not_found' });
-}
-
-// Vercel Functions (Node.js runtime, Web-standard signature).
-export function GET(req: Request): Promise<Response> {
-  return handleAuth(req, process.env as AuthEnv);
-}
-
-export function POST(req: Request): Promise<Response> {
-  return handleAuth(req, process.env as AuthEnv);
 }

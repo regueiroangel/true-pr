@@ -2,7 +2,7 @@
 
 Source: `docs/hevy-openapi.json` (fetched 2026-12-19, `info.version` 0.0.1) and the developer portal (see `docs/facts.md`). True PR is **read-only**: it never calls POST, PUT or DELETE on the Hevy API.
 
-## OAuth (server side, `api/auth/[action].ts`)
+## OAuth (server side, `server/auth.ts`)
 
 ### 1. Authorize (browser redirect)
 

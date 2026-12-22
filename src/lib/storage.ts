@@ -69,6 +69,15 @@ export async function clearCache(): Promise<void> {
   await clear(store);
 }
 
+/**
+ * Access ended in Hevy: drop what came from Hevy (workouts, exercises, per-workout choices).
+ * Gyms, machines and date ranges were typed by the user and stay.
+ */
+export async function purgeHevyData(): Promise<void> {
+  await clearCache();
+  saveConfig({ ...loadConfig(), overrides: {} });
+}
+
 export async function clearAll(): Promise<void> {
   await clearCache();
   localStorage.removeItem(CONFIG_KEY);

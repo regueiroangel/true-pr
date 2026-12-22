@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 /**
  * Local development only:
- *  - /api/auth/*  runs the same serverless function Vercel runs (api/auth/[action].ts).
+ *  - /api/auth/*  runs the same handlers the Cloudflare Worker runs (server/auth.ts).
  *  - /dev-hevy/*  forwards GET requests to api.hevyapp.com adding the personal HEVY_API_KEY
  *                 server-side, so the key never reaches the browser. Not part of the build.
  */
@@ -17,7 +17,7 @@ function devBackend(env: Record<string, string>): Plugin {
         const url = req.url ?? '';
         try {
           if (url.startsWith('/api/auth/')) {
-            const mod = (await server.ssrLoadModule('/api/auth/[action].ts')) as typeof import('./api/auth/[action]');
+            const mod = (await server.ssrLoadModule('/server/auth.ts')) as typeof import('./server/auth');
             const body = req.method === 'POST' ? await readBody(req) : undefined;
             const request = new Request(`http://${req.headers.host}${url}`, {
               method: req.method,

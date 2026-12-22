@@ -12,6 +12,12 @@ export function connectUrl(): string {
   return '/api/auth/start';
 }
 
+/** Each refresh token works once, so only one tab at a time may ask for a session. */
+function withTabLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  return locks ? (locks.request('truepr-auth', fn) as Promise<T>) : fn();
+}
+
 async function requestSession(): Promise<string | null> {
   const res = await fetch('/api/auth/session', { method: 'POST', credentials: 'same-origin', headers: { 'X-True-PR': '1' } });
   if (res.status === 401) {
@@ -29,7 +35,7 @@ async function requestSession(): Promise<string | null> {
 /** Returns a valid access token, refreshing if needed; null if not connected. */
 export async function getAccessToken(force = false): Promise<string | null> {
   if (!force && accessToken && Date.now() < expiresAt - 60_000) return accessToken;
-  if (!inflight) inflight = requestSession().finally(() => (inflight = null));
+  if (!inflight) inflight = withTabLock(requestSession).finally(() => (inflight = null));
   return inflight;
 }
 

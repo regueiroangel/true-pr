@@ -13,33 +13,26 @@ Fecha límite: **16-ene-2027 23:59 PST = 17-ene-2027 08:59 hora de España**. Se
 - [ ] Opcional: poner `HEVY_API_KEY` en `.env` para probar la importación completa con la clave personal.
 - [ ] **Probar en local** (`npm run dev`): Connect with Hevy, importación completa, crear 2 gimnasios, dividir el historial y ver los records del T Bar Row.
 - [ ] Revisar la rama, fusionar en `main`, hacer push y **poner el repo público** (`github.com/regueiroangel/true-pr`).
-- [ ] **Publicar en Vercel** con tu cuenta: importar el repo y poner las 3 variables de entorno con el dominio de producción.
+- [ ] **Publicar en Cloudflare** siguiendo [DEPLOY.md](DEPLOY.md).
+- [ ] Dar nombre y email de contacto para la página de privacidad (`src/views/Privacy.tsx`).
 - [ ] Probar con amigos (máximo 10 cuentas antes de la revisión).
 - [ ] **Pedir la revisión** desde la página de la app en el portal y marcar **"Include my app in Hevy Labs"**. Hacerlo pronto: sin aprobación, la app solo funciona para 10 cuentas y los jueces usan las suyas.
 - [ ] **Enviar el formulario de Hevy Labs**: https://form.typeform.com/to/CEbSAyiA (enlace en vivo, repo, 3 capturas, categoría, instrucciones de prueba, privacidad). Nunca incluir claves, secretos ni tokens.
 - [ ] Opcional: difundir la app. Community Choice (1.500 €) cuenta las cuentas conectadas a las 23:59 PST del 19-ene-2027.
 - [ ] Decidir el tema iOS (ver sección 4).
 
-## 2. Trabajo del agente pendiente (M4)
+## 2. Trabajo del agente (M4)
 
-- [ ] `vercel.json`: build de Vite, cabeceras de seguridad (CSP con `connect-src 'self' https://api.hevyapp.com`, `frame-ancestors 'none'`, `Referrer-Policy`).
-- [ ] Guía exacta de publicación en Vercel, paso a paso.
-- [ ] **Página de privacidad accesible sin conectar**: hoy el enlace "Privacy and data" del pie lleva a Settings, que sin datos muestra la pantalla de bienvenida. Las Developer Terms §8 exigen un aviso de privacidad accesible.
-- [ ] Explicar en la bienvenida el propósito, los permisos y quién recibe los datos antes de conectar (Developer Terms §7). Hoy está resumido en una línea.
-- [ ] 3 capturas finales con datos de ejemplo (sin datos reales).
-- [ ] README final con las capturas y el enlace en vivo.
-- [ ] `SUBMISSION.md`:
-  - descripción en inglés de 200 palabras como máximo;
-  - categoría: Best Niche Solution (alternativa: Best Insight) y por qué;
-  - prueba para jueces en 3 minutos;
-  - lista de requisitos de las reglas, marcada uno a uno.
+Hecho el 22-dic-2026: Worker de Cloudflare, cabeceras de seguridad, página de privacidad, aviso antes de conectar, borrado al revocar el acceso, capturas, DEPLOY.md y SUBMISSION.md.
+
+- [ ] Poner el enlace en vivo definitivo en README y SUBMISSION.md tras publicar.
 - [ ] Repetir `npm test`, `npm run build` y una búsqueda de secretos antes de la entrega.
 
 ## 3. Sin verificar todavía
 
 - [ ] Login OAuth real de principio a fin (solo probado con un Hevy simulado en los tests).
 - [ ] Importación completa de una cuenta real a través de la app (solo se probó la lógica de records con el historial real del T Bar Row).
-- [ ] Que `POST /api/token` acepte el intercambio sin `redirect_uri` (el ejemplo de los docs no lo envía; si falla, es una línea en `api/auth/[action].ts`).
+- [ ] Que `POST /api/token` acepte el intercambio sin `redirect_uri` (el ejemplo de los docs no lo envía; si falla, es una línea en `server/auth.ts`).
 - [ ] Comportamiento de Hevy al pedir una página posterior a la última (el código lo trata como 404 = fin).
 - [ ] Duración real del refresh token (la cookie dura 90 días; Hevy no lo documenta).
 - [ ] La fecha exacta del cambio de gimnasio (8-sep): el T Bar Row no tiene sesiones entre el 5-ago y el 22-oct.

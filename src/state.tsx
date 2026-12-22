@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { clearAll, clearCache, loadCache, loadConfig, saveCache, saveConfig, type CacheMeta, type DataSource } from './lib/storage';
+import { clearAll, clearCache, loadCache, loadConfig, purgeHevyData, saveCache, saveConfig, type CacheMeta, type DataSource } from './lib/storage';
 import { flattenSets, summarizeExercises, type ExerciseSummary, type SetRow } from './lib/records';
 import { suggestEquipmentChanges, type ChangeSuggestion } from './lib/insights';
 import { syncFromHevy, transportFor } from './lib/sync';
-import { logout, sessionUsername } from './lib/auth';
+import { getAccessToken, logout, sessionUsername } from './lib/auth';
+import { purgeIfRevoked } from './lib/connection';
 import { HevyError, type Progress } from './lib/hevy';
 import { demoWorkouts, DEMO_TEMPLATES } from './lib/demo';
 import { NO_GYM_KEY } from './lib/records';
@@ -51,15 +52,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null);
   const syncing = useRef(false);
 
+  const dropIfRevoked = useCallback(async (source: DataSource | undefined) => {
+    if (!(await purgeIfRevoked(source, () => getAccessToken(), purgeHevyData))) return false;
+    setWorkouts([]);
+    setTemplateList([]);
+    setMeta(null);
+    setConfigState(loadConfig());
+    setSync({ kind: 'idle' });
+    setNotice('Your Hevy connection ended, so True PR deleted the imported workouts from this browser. Your gyms are still here.');
+    return true;
+  }, []);
+
   useEffect(() => {
     loadCache()
       .then((c) => {
         setWorkouts(c.workouts);
         setTemplateList(c.templates);
         setMeta(c.meta);
+        // Not awaited: cached records show at once, and disappear if access was revoked.
+        void dropIfRevoked(c.meta?.source);
       })
       .finally(() => setReady(true));
-  }, []);
+  }, [dropIfRevoked]);
 
   const setConfig = useCallback((fn: (c: Config) => Config) => {
     setConfigState((prev) => {
@@ -97,12 +111,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         const status = e instanceof HevyError ? e.status : 0;
         const message = e instanceof Error ? e.message : 'Sync failed.';
+        if (status === 401 && (await dropIfRevoked(source))) return;
         setSync({ kind: 'error', message: status === 0 && /fetch/i.test(message) ? 'Could not reach Hevy. Check your connection and try again.' : message, needsConnect: status === 401 || /Connect again/.test(message) });
       } finally {
         syncing.current = false;
       }
     },
-    [meta, workouts, templateList],
+    [meta, workouts, templateList, dropIfRevoked],
   );
 
   const loadDemo = useCallback(async () => {
