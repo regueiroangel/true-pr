@@ -66,6 +66,8 @@ set       { index, type: normal|warmup|dropset|failure, weight_kg|null, reps|nul
             duration_seconds|null, rpe|null, custom_metric|null }
 ```
 
+True PR also reads `start_time`, `routine_id` and hashtags in `title` and `description` to know the gym. There is no gym field.
+
 True PR pages from 1 to `page_count`, dedupes by `id`, and treats a 404 past the end as "no more pages".
 
 ### GET /v1/workouts/events?page=N&pageSize=10&since=ISO (scope `read-workout`)
@@ -76,7 +78,7 @@ True PR pages from 1 to `page_count`, dedupes by `id`, and treats a 404 past the
   { "type": "deleted", "id": "uuid", "deleted_at": "ISO" } ] }
 ```
 
-Events are newest first. True PR applies them oldest first over its cached copy. `since` = start of the previous sync minus 10 minutes (re-applying an event is harmless).
+Events are newest first. True PR applies them oldest first over its cached copy. Called when the app opens and when its tab becomes visible again, at most every 2 minutes. `since` = start of the previous sync minus 10 minutes (re-applying an event is harmless).
 
 ### GET /v1/exercise_templates?page=N&pageSize=100 (scope `read-exercise`)
 
@@ -86,7 +88,7 @@ Events are newest first. True PR applies them oldest first over its cached copy.
     "secondary_muscle_groups": ["lats"], "equipment": "machine", "is_custom": false, "thumbnail_url": "…" } ] }
 ```
 
-Used only for the equipment category label. If it fails (e.g. the app lacks `read-exercise`), True PR keeps going with exercise titles from the workouts.
+Used for the equipment category label and for `is_custom`, which marks possible copies of an exercise. If it fails (e.g. the app lacks `read-exercise`), True PR keeps going with exercise titles from the workouts.
 
 ## Endpoints deliberately not used
 

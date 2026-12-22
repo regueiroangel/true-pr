@@ -119,11 +119,23 @@ Fetched through the Zendesk Help Center API (`/api/v2/help_center/en-us/articles
 - [Gyms feature page](https://www.hevyapp.com/features/gyms/): users can **tag a gym on a workout** (optional), see gym members' workouts and PRs, and compete on workout-count and exercise leaderboards. The gym can be pre-filled "based on your workout location, workout history, or the routine you followed".
 - The gym tag is **not exposed** by the public API (no field in `Workout`), and nothing about equipment per gym exists yet. True PR therefore asks the user for gyms and dates.
 
+## Checked again on 2026-12-22
+
+- `https://developers.hevy.com/openapi.json` is byte-identical to the copy in this repo (same SHA-256). Still no gym or location field.
+- In the Hevy app, the gym is chosen on the save screen, filled in from location, history or routine, and can be edited on past workouts ([Gyms](https://www.hevyapp.com/features/gyms/), Hevy help centre).
+- Whether Hevy's CSV export includes the gym: unknown, not tested.
+- Hevy's help centre suggests a custom exercise per gym (for example with the gym's name in brackets) when machines differ. That splits the history; True PR offers to join them.
+- Labs form ([typeform](https://form.typeform.com/to/CEbSAyiA)): asks for the app name in the Developer Portal, the public Client ID, one category, a live link, three screenshots, an optional video of up to 2 minutes, and a privacy policy URL if data is processed. It has no field for a repo, although the Labs page asks for one. All questions are in `SUBMISSION.md`.
+- [Article by Hevy's community manager](https://dev.to/danellis_hevy/hevy-labs-eu11000-in-prizes-for-projects-built-with-the-hevy-api-25f): test someone else's account, no workouts, a single workout, other units, several pages and declined access; keep the first version read-only if it only explains past workouts; label estimates.
+- Developer portal: once an app is approved, its page offers a badge for the site or README.
+
 ## Reference projects (read only, not copied)
 
 - [chrisdoc/hevy-mcp](https://github.com/chrisdoc/hevy-mcp): MCP server; uses a personal API key (Hevy Pro) or a hosted OAuth deployment.
 - [periodize.fit](https://periodize.fit/): reads the Hevy log and writes next-session targets back into routines; syncs daily.
 - [17291856/deload-signal](https://github.com/17291856/deload-signal): Vercel static dashboard + serverless OAuth callback; scopes `read-workout`, `read-routine`, `read-exercise`, `modify-routine` only when the user enables writing; demo data renders without an account.
+
+- [andreuDeveloper/calibra-hevy-labs](https://github.com/andreuDeveloper/calibra-hevy-labs): another Labs entry for the same problem. It splits exercises by machine with `#brand:` tags written into exercise notes, asks for `modify-workout`, and stores data on a server. True PR works by gym, is read-only and has no database.
 
 ## Real-data check
 

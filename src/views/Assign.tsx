@@ -1,23 +1,23 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
 import { Strip } from './Strip';
+import { Suggestion } from './Setup';
+import { GymSelect } from './GymSelect';
 import { fieldVars } from '../lib/color';
 import { href } from '../router';
-import { assignWorkout, findOverlaps, localDate } from '../lib/assign';
+import { assignWorkout, findOverlaps, gymTags, localDate, reason, routinesUsed, unknownTags } from '../lib/assign';
+import { ensureGym } from '../lib/setup';
 import { newId } from '../lib/ids';
-import { day, num, weight } from '../lib/format';
-import { NO_GYM, type DateRule } from '../lib/types';
-
-function prevDay(ymd: string): string {
-  const d = new Date(`${ymd}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
+import { day } from '../lib/format';
+import type { DateRule } from '../lib/types';
 
 export function Assign() {
   const { config, setConfig, workouts, suggestions, gym } = useApp();
   const overlaps = useMemo(() => findOverlaps(config.rules), [config.rules]);
   const [showAll, setShowAll] = useState(false);
+  const [allRoutines, setAllRoutines] = useState(false);
+  const routines = useMemo(() => routinesUsed(workouts), [workouts]);
+  const unknown = useMemo(() => unknownTags(workouts, config.gyms), [workouts, config.gyms]);
 
   if (config.gyms.length === 0) {
     return (
@@ -26,7 +26,7 @@ export function Assign() {
           <h1>Where you trained</h1>
         </div>
         <p className="empty">
-          Add a gym first. <a href={href('gyms')}>Add gyms</a>
+          Name your gym first. <a href={href('records')}>Set it up</a>
         </p>
       </div>
     );
@@ -45,13 +45,18 @@ export function Assign() {
   function removeRule(id: string) {
     setConfig((c) => ({ ...c, rules: c.rules.filter((r) => r.id !== id) }));
   }
-  function setOverride(workoutId: string, value: string) {
+  /** A routine kept after a move starts counting on the day its gym did. */
+  function setRoutine(routineId: string, gymId: string) {
     setConfig((c) => {
-      const overrides = { ...c.overrides };
-      if (value === '') delete overrides[workoutId];
-      else overrides[workoutId] = value;
-      return { ...c, overrides };
+      const rest = c.routines.filter((r) => r.routineId !== routineId);
+      if (!gymId) return { ...c, routines: rest };
+      const starts = c.rules.filter((r) => r.gymId === gymId).map((r) => r.from);
+      const from = starts.length === 0 || starts.includes(null) ? null : starts.sort()[0];
+      return { ...c, routines: [...rest, { routineId, gymId, from }] };
     });
+  }
+  function setRoutineFrom(routineId: string, from: string | null) {
+    setConfig((c) => ({ ...c, routines: c.routines.map((r) => (r.routineId === routineId ? { ...r, from } : r)) }));
   }
 
   return (
@@ -59,8 +64,8 @@ export function Assign() {
       <div className="page-head">
         <h1>Where you trained</h1>
         <p>
-          Date ranges assign workouts to gyms. Both dates are included. If ranges overlap, the one that starts later wins. A choice on a single workout
-          beats any range.
+          Every workout finds its gym by itself, new ones too. True PR looks at four things and stops at the first that answers: your choice for that
+          workout, a gym hashtag in Hevy, its routine, its date.
         </p>
       </div>
 
@@ -69,11 +74,11 @@ export function Assign() {
         mark={config.rules.length === 0 ? suggestions[0]?.date : null}
       />
 
-      {suggestions.length > 0 && <Suggestion />}
+      <Suggestion />
 
       <section className="rules">
         <h2>Date ranges</h2>
-        {config.rules.length === 0 && <p className="muted">No ranges yet. Add one per gym, for example “Old gym, until 7 Sep 2026”.</p>}
+        {config.rules.length === 0 && <p className="muted">No ranges yet. Add one per gym, for example “Old gym, until 7 Sep 2026”. A range without an end also covers the workouts you have not done yet.</p>}
         <ul className="rulelist">
           {config.rules.map((r) => (
             <li key={r.id} className="rule" style={fieldVars(gym(r.gymId).color)}>
@@ -116,6 +121,79 @@ export function Assign() {
         )}
       </section>
 
+      <section className="rules">
+        <h2>Hashtags in Hevy</h2>
+        <p className="lead">
+          Training somewhere else for a day? Write the gym as a hashtag in the workout description or title when you save it in Hevy. Capitals, accents and hyphens
+          do not matter.
+        </p>
+        <ul className="taglist">
+          {config.gyms.map((g) => (
+            <li key={g.id} style={fieldVars(g.color)}>
+              {gymTags(g).map((t) => (
+                <code key={t}>#{t}</code>
+              ))}
+            </li>
+          ))}
+        </ul>
+        {unknown.length > 0 && (
+          <div className="unknown">
+            <p>Hashtags in your workouts that are not a gym yet. Is one of them a gym?</p>
+            <div className="row">
+              {unknown.slice(0, 6).map((t) => (
+                <button key={t.tag} className="btn btn-small" onClick={() => setConfig((c) => ensureGym(c, t.tag).config)}>
+                  Add #{t.tag} ({t.count})
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {routines.length > 0 && (
+        <section className="rules">
+          <h2>Routines</h2>
+          <p className="lead">If you always do a routine at the same gym, say so once. It beats the date.</p>
+          <ul className="routines">
+            {(allRoutines ? routines : routines.slice(0, 6)).map((r) => {
+              const set = config.routines.find((x) => x.routineId === r.routineId);
+              return (
+                <li key={r.routineId}>
+                  <span>
+                    <strong>{r.title}</strong>
+                    <span className="muted small">
+                      {r.count} {r.count === 1 ? 'workout' : 'workouts'}, last on {day(r.lastDate)}
+                    </span>
+                  </span>
+                  <label>
+                    Always at
+                    <select value={set?.gymId ?? ''} onChange={(e) => setRoutine(r.routineId, e.target.value)} className="gymselect" style={{ ['--gym' as string]: gym(set?.gymId ?? 'none').color }}>
+                      <option value="">No fixed gym</option>
+                      {config.gyms.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {set && (
+                    <label>
+                      Since
+                      <input type="date" value={set.from ?? ''} onChange={(e) => setRoutineFrom(r.routineId, e.target.value || null)} />
+                    </label>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {!allRoutines && routines.length > 6 && (
+            <button className="btn" onClick={() => setAllRoutines(true)}>
+              Show all {routines.length} routines
+            </button>
+          )}
+        </section>
+      )}
+
       <section className="wlist">
         <h2>Workouts</h2>
         <p className="muted">
@@ -136,6 +214,7 @@ export function Assign() {
               <th>Date</th>
               <th>Workout</th>
               <th>Gym</th>
+              <th>Why</th>
             </tr>
           </thead>
           <tbody>
@@ -144,19 +223,9 @@ export function Assign() {
                 <td className="nowrap">{day(date)}</td>
                 <td>{w.title}</td>
                 <td>
-                  <label className="sr-only" htmlFor={`ov-${w.id}`}>
-                    Gym for {w.title} on {day(date)}
-                  </label>
-                  <select id={`ov-${w.id}`} value={config.overrides[w.id] ?? ''} onChange={(e) => setOverride(w.id, e.target.value)} style={{ ['--gym' as string]: gym(a.gymId ?? 'none').color }} className="gymselect">
-                    <option value="">{a.source === 'override' ? 'Follow date ranges' : `By date: ${a.gymId ? gym(a.gymId).name : 'no gym'}`}</option>
-                    {config.gyms.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                    <option value={NO_GYM}>No gym</option>
-                  </select>
+                  <GymSelect w={w} id={`ov-${w.id}`} label={`Gym for ${w.title} on ${day(date)}`} />
                 </td>
+                <td className="why small">{reason(a)}</td>
               </tr>
             ))}
           </tbody>
@@ -168,79 +237,5 @@ export function Assign() {
         )}
       </section>
     </div>
-  );
-}
-
-function Suggestion() {
-  const { suggestions, config, setConfig } = useApp();
-  const s = suggestions[0];
-  const [before, setBefore] = useState(config.gyms[0]?.id ?? '');
-  const [after, setAfter] = useState(config.gyms[1]?.id ?? config.gyms[0]?.id ?? '');
-  // Any range that starts or ends between the last session before the drop and the drop describes this change.
-  const last = s.exercises.reduce((m, e) => (e.beforeDate > m ? e.beforeDate : m), '');
-  const already = config.rules.some((r) => (r.from != null && r.from > last && r.from <= s.date) || (r.to != null && r.to >= last && r.to < s.date));
-
-  if (already) return null; // answered
-
-  function apply() {
-    const now = Date.now();
-    setConfig((c) => ({
-      ...c,
-      rules: [
-        ...c.rules,
-        { id: newId('rule'), gymId: before, from: null, to: prevDay(s.date), createdAt: now },
-        { id: newId('rule'), gymId: after, from: s.date, to: null, createdAt: now + 1 },
-      ],
-    }));
-  }
-
-  return (
-    <section className="suggest">
-      <h2>Possible gym or equipment change on {day(s.date)}</h2>
-      <p>
-        On {day(s.date)}, {s.exercises.length} exercises had their best estimated 1RM fall by more than a third compared with the session before. Strength does not
-        usually drop like that in many lifts on one day. Different equipment does.
-      </p>
-      <ul className="droplist">
-        {s.exercises.slice(0, 6).map((e) => (
-          <li key={e.templateId}>
-            <a href={href('exercise', e.templateId)}>{e.title}</a>: {weight(e.before, config.unit)} to {weight(e.after, config.unit)} e1RM (
-            {num(((e.after - e.before) / e.before) * 100, 0)}%)
-          </li>
-        ))}
-      </ul>
-      {config.gyms.length < 2 ? (
-        <p className="muted small">
-          Add a second gym to split your history here. <a href={href('gyms')}>Add gym</a>
-        </p>
-      ) : (
-        <div className="split">
-          <label>
-            Until {day(prevDay(s.date))}
-            <select value={before} onChange={(e) => setBefore(e.target.value)}>
-              {config.gyms.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            From {day(s.date)}
-            <select value={after} onChange={(e) => setAfter(e.target.value)}>
-              {config.gyms.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="btn btn-primary" onClick={apply} disabled={before === after}>
-            Split history on {day(s.date)}
-          </button>
-          {before === after && <span className="muted small">Pick two different gyms.</span>}
-        </div>
-      )}
-    </section>
   );
 }

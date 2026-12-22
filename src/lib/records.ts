@@ -11,7 +11,8 @@ export interface SetRow {
   workoutTitle: string;
   startTime: string;
   date: string; // local YYYY-MM-DD
-  templateId: string;
+  templateId: string; // after joining duplicates
+  sourceId: string; // as logged in Hevy
   exerciseTitle: string;
   setIndex: number;
   type: string;
@@ -57,6 +58,8 @@ export interface ExerciseSummary {
   overall: RecordSet;
   overallGymKey: { bestWeight: string | null; bestE1rm: string | null; bestVolume: string | null };
   lastDate: string;
+  /** Other Hevy exercises counted as this one. */
+  joined: Array<{ templateId: string; title: string }>;
 }
 
 export function isWorkingSet(type: string, includeWarmups: boolean): boolean {
@@ -79,7 +82,8 @@ export function flattenSets(workouts: HevyWorkout[], config: Config, timeZone?: 
           workoutTitle: w.title,
           startTime: w.start_time,
           date,
-          templateId: ex.exercise_template_id,
+          templateId: config.merges[ex.exercise_template_id] ?? ex.exercise_template_id,
+          sourceId: ex.exercise_template_id,
           exerciseTitle: ex.title,
           setIndex: s.index,
           type: s.type,
@@ -176,10 +180,11 @@ export function summarizeExercises(
     byGym.sort((a, b) => (b.lastDate ?? '').localeCompare(a.lastDate ?? ''));
     const overall = computeRecords(list, 1);
     const lastDate = list.reduce((m, r) => (r.date > m ? r.date : m), '');
-    const latestTitle = [...list].sort((a, b) => b.startTime.localeCompare(a.startTime))[0]?.exerciseTitle;
+    const titles = new Map<string, string>();
+    for (const r of [...list].sort((a, b) => a.startTime.localeCompare(b.startTime))) titles.set(r.sourceId, templates[r.sourceId]?.title ?? r.exerciseTitle);
     out.push({
       templateId,
-      title: templates[templateId]?.title ?? latestTitle ?? templateId,
+      title: templates[templateId]?.title ?? titles.get(templateId) ?? [...titles.values()][0] ?? templateId,
       equipment: templates[templateId]?.equipment,
       byGym,
       overall,
@@ -189,6 +194,7 @@ export function summarizeExercises(
         bestVolume: recordGym(list, overall.bestVolume),
       },
       lastDate,
+      joined: [...titles].filter(([id]) => id !== templateId).map(([id, title]) => ({ templateId: id, title })),
     });
   }
   out.sort((a, b) => b.lastDate.localeCompare(a.lastDate) || a.title.localeCompare(b.title));
@@ -216,4 +222,49 @@ export function sessionSeries(rows: SetRow[], templateId: string): Array<{ date:
     if (!cur || e > cur.e1rm) by.set(r.workoutId, { date: r.date, workoutId: r.workoutId, gymKey: r.gymKey, e1rm: e, topWeight: r.weightKg, reps: r.reps });
   }
   return [...by.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export interface NewRecord {
+  templateId: string;
+  kind: 'weight' | 'e1rm';
+  /** The set that beat the record. */
+  weightKg: number;
+  reps: number;
+  value: number;
+  before: number;
+  /** Best of the same kind anywhere before this workout, when a single record for all gyms would hide this one. */
+  hiddenBy: number | null;
+}
+
+/** Records one workout set at its own gym. The first session of an exercise at a gym is a start, not a record. */
+export function recordsIn(rows: SetRow[], workoutId: string): { records: NewRecord[]; firsts: string[] } {
+  const records: NewRecord[] = [];
+  const firsts: string[] = [];
+  const mine = rows.filter((r) => r.workoutId === workoutId);
+  for (const templateId of new Set(mine.map((r) => r.templateId))) {
+    const now = mine.filter((r) => r.templateId === templateId);
+    const earlier = rows.filter((r) => r.templateId === templateId && r.startTime < now[0].startTime);
+    const here = earlier.filter((r) => r.gymKey === now[0].gymKey);
+    if (here.length === 0) {
+      firsts.push(templateId);
+      continue;
+    }
+    const a = computeRecords(now);
+    const b = computeRecords(here);
+    const all = computeRecords(earlier);
+    const beats = (k: 'bestWeight' | 'bestE1rm') => a[k] != null && b[k] != null && a[k].value > b[k].value + EPS;
+    const k = beats('bestWeight') ? 'bestWeight' : beats('bestE1rm') ? 'bestE1rm' : null;
+    if (!k) continue;
+    const hit = a[k]!;
+    records.push({
+      templateId,
+      kind: k === 'bestWeight' ? 'weight' : 'e1rm',
+      weightKg: hit.weightKg,
+      reps: hit.reps,
+      value: hit.value,
+      before: b[k]!.value,
+      hiddenBy: all[k]!.value > hit.value + EPS ? all[k]!.value : null,
+    });
+  }
+  return { records, firsts };
 }

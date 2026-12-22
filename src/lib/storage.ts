@@ -15,12 +15,19 @@ export interface CacheMeta {
   lastSyncAt: string | null; // ISO, used as `since` for /v1/workouts/events
   username: string | null;
   workoutCount: number;
+  /** Sample data only: there was no setup before it, so what is there now belongs to the sample. */
+  sampleSetup?: boolean;
+}
+
+/** First guess for the unit: pounds in the United States. Hevy always sends kilograms; Settings can change it. */
+function localUnit(): Config['unit'] {
+  return typeof navigator !== 'undefined' && /-US$/.test(navigator.language) ? 'lbs' : 'kg';
 }
 
 export function loadConfig(): Config {
   try {
     const raw = localStorage.getItem(CONFIG_KEY);
-    if (!raw) return emptyConfig();
+    if (!raw) return { ...emptyConfig(), unit: localUnit() };
     return parseConfig(JSON.parse(raw));
   } catch {
     return emptyConfig();
@@ -29,6 +36,11 @@ export function loadConfig(): Config {
 
 export function saveConfig(c: Config): void {
   localStorage.setItem(CONFIG_KEY, JSON.stringify(c));
+}
+
+function strings(v: unknown): Record<string, string> {
+  if (!v || typeof v !== 'object') return {};
+  return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string'));
 }
 
 /** Validates an imported config file; throws with a readable message. */
@@ -40,10 +52,13 @@ export function parseConfig(input: unknown): Config {
   const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
   return {
     version: 1,
-    gyms: arr<Config['gyms'][number]>(o.gyms).filter((g) => g && typeof g.id === 'string' && typeof g.name === 'string'),
+    gyms: arr<Config['gyms'][number]>(o.gyms).filter((g) => g && typeof g.id === 'string' && typeof g.name === 'string').map((g) => ({ ...g, tags: arr<string>(g.tags).filter((t) => typeof t === 'string') })),
     equipment: arr<Config['equipment'][number]>(o.equipment).filter((e) => e && typeof e.gymId === 'string' && typeof e.templateId === 'string' && typeof e.factor === 'number'),
     rules: arr<Config['rules'][number]>(o.rules).filter((r) => r && typeof r.id === 'string' && typeof r.gymId === 'string'),
-    overrides: o.overrides && typeof o.overrides === 'object' ? { ...o.overrides } : {},
+    // Absent in setup files made before 22 Dec 2026.
+    routines: arr<Config['routines'][number]>(o.routines).filter((r) => r && typeof r.routineId === 'string' && typeof r.gymId === 'string').map((r) => ({ ...r, from: typeof r.from === 'string' ? r.from : null })),
+    merges: strings(o.merges),
+    overrides: strings(o.overrides),
     unit: o.unit === 'lbs' ? 'lbs' : base.unit,
     includeWarmups: Boolean(o.includeWarmups),
   };
@@ -70,12 +85,13 @@ export async function clearCache(): Promise<void> {
 }
 
 /**
- * Access ended in Hevy: drop what came from Hevy (workouts, exercises, per-workout choices).
+ * Access ended in Hevy: drop what came from Hevy (workouts, exercises) and the choices tied to it
+ * (per workout, per routine, joined exercises).
  * Gyms, machines and date ranges were typed by the user and stay.
  */
 export async function purgeHevyData(): Promise<void> {
   await clearCache();
-  saveConfig({ ...loadConfig(), overrides: {} });
+  saveConfig({ ...loadConfig(), overrides: {}, routines: [], merges: {} });
 }
 
 export async function clearAll(): Promise<void> {

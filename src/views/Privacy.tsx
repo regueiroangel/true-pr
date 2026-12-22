@@ -27,7 +27,8 @@ export function Privacy() {
         <h2>What True PR reads, and why</h2>
         <p>
           When you connect Hevy, True PR asks to read your workouts and your exercise list, and receives your username and profile picture address. It uses
-          them only to show your records per gym and machine. It never writes to your Hevy account.
+          them only to show your records per gym and machine. To know the gym, it looks at each workout’s date, routine and any hashtag you wrote in its title or
+          description. New workouts are read when you open True PR or come back to it. It never writes to your Hevy account.
         </p>
       </section>
 
@@ -57,7 +58,8 @@ export function Privacy() {
         <p>
           The legal basis is providing the service you ask for (GDPR Article 6(1)(b)). Data stays until you press “Disconnect and delete my data” in
           Settings or clear this site’s data in your browser. If you revoke access in Hevy (Profile, Settings, “Apps and AI plugins”), imported workouts are
-          deleted the next time you open True PR; gyms, machines and date ranges you typed stay until you delete them.
+          deleted the next time you open True PR; gyms, machines and date ranges you typed stay until you delete them. Choices tied to single
+          workouts, routines or joined exercises are deleted with the workouts.
         </p>
       </section>
 

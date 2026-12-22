@@ -4,12 +4,25 @@
 
 **Personal records per gym and per machine, for Hevy users.**
 
-Hevy compares every set of an exercise, wherever you lifted it. Change gyms and a 28 kg T-bar row becomes 10 kg on a machine that loads differently, and your "PR" is now a number you can never beat on the equipment you have. The Hevy API has no gym or machine field, so True PR adds one:
+Hevy compares every set of an exercise, wherever you lifted it. Change gyms and a 28 kg T-bar row becomes 10 kg on a machine that loads differently, and your "PR" is now a number you can never beat on the equipment you have. The Hevy API has no gym or machine field, so True PR works it out:
 
-- **Gyms and dates.** Say "old gym until 7 Sep, new gym from 8 Sep" once. True PR spots the day several lifts dropped together and suggests it.
+- **One question.** True PR finds the day several lifts dropped together and asks if you moved. Two names and one button split your whole history.
+- **Then just train.** Keep logging in Hevy. New workouts arrive when you open True PR or come back to it, already in the right gym, with the records you set there.
 - **Records per gym.** Best weight, best estimated 1RM and best set volume for each exercise at each gym, with the set and date behind each number.
 - **Machines.** Name the machine you use for an exercise at a gym and, if you want, how it loads (a 2:1 cable is 0.5). True PR then shows *effective load*, clearly marked as your estimate. Logged weights are never changed.
+- **Joined copies.** If you made a custom copy of an exercise for another gym, True PR suggests joining both histories.
 - **Compare two gyms.** Side by side, with an honest verdict: not comparable unless both machines are described.
+
+### How a workout gets its gym
+
+The first of these that answers wins, and the Where page shows which one it was:
+
+1. Your choice for that workout.
+2. A gym hashtag in the Hevy title or description, such as `#hotelgym`. Capitals, accents and hyphens do not matter.
+3. Its routine, if you said it is always done at one gym.
+4. Its date.
+
+Hevy lets you tag a gym on a workout, but its API does not return it (checked on 2026-12-22).
 
 True PR is an independent companion app. It is not made, endorsed or operated by Hevy.
 
@@ -20,7 +33,9 @@ Live at https://truepr.regueiroangel.tech (not published yet).
 ![One exercise at two gyms](docs/screenshots/2-exercise.png)
 ![Comparing two gyms](docs/screenshots/3-compare.png)
 
-*Screenshots use the built-in sample data. Built for Hevy Labs 2026.*
+[Demo video](docs/video/true-pr-demo.mp4) (65 seconds, captions, no sound).
+
+*Screenshots and video use the built-in sample data. Built for Hevy Labs 2026.*
 
 ## How it works
 
@@ -65,7 +80,7 @@ Cloudflare Workers, configured in `wrangler.jsonc`. See [`DEPLOY.md`](DEPLOY.md)
 ## Test
 
 ```sh
-npm test          # unit tests (vitest): e1RM table, effective load, date ranges, records, pagination, OAuth function
+npm test          # unit tests (vitest): e1RM table, effective load, gym assignment, setup, records, duplicates, pagination, OAuth function
 npm run build     # type-check + production build into dist/
 ```
 

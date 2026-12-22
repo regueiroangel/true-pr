@@ -1,55 +1,43 @@
 # Pendiente: True PR (Hevy Labs 2026)
 
-Estado a 19-dic-2026: M1 y M2 hechos (y las funciones de M3) en la rama `feat/true-pr-mvp`. Falta M4 (publicación y entrega).
+Estado a 22-dic-2026: la app está terminada. Falta publicarla, probarla con una cuenta real y enviarla.
 Fecha límite: **16-ene-2027 23:59 PST = 17-ene-2027 08:59 hora de España**. Se juzga tal como se envía.
 
-## 1. Acciones del dueño (no las puede hacer el agente)
+## 1. Pasos del dueño, en orden
 
-- [ ] **Crear la app OAuth** en https://developers.hevy.com/apps
-  - Scopes: solo `read-workout` y `read-exercise`.
-  - Redirect URIs: `http://localhost:5173/api/auth/callback` y `https://<dominio>/api/auth/callback`.
-  - Comprobar en el portal si pide Hevy Pro (las reglas dicen que no durante el concurso; las Developer Terms §4 dicen que sí).
-- [ ] Copiar `.env.example` a `.env` y rellenar `HEVY_CLIENT_ID`, `HEVY_CLIENT_SECRET`, `HEVY_REDIRECT_URI`. No subir nunca `.env`.
-- [ ] Opcional: poner `HEVY_API_KEY` en `.env` para probar la importación completa con la clave personal.
-- [ ] **Probar en local** (`npm run dev`): Connect with Hevy, importación completa, crear 2 gimnasios, dividir el historial y ver los records del T Bar Row.
-- [ ] Revisar la rama, fusionar en `main`, hacer push y **poner el repo público** (`github.com/regueiroangel/true-pr`).
-- [ ] **Publicar en Cloudflare** siguiendo [DEPLOY.md](DEPLOY.md).
-- [ ] Dar nombre y email de contacto para la página de privacidad (`src/views/Privacy.tsx`).
-- [ ] Probar con amigos (máximo 10 cuentas antes de la revisión).
-- [ ] **Pedir la revisión** desde la página de la app en el portal y marcar **"Include my app in Hevy Labs"**. Hacerlo pronto: sin aprobación, la app solo funciona para 10 cuentas y los jueces usan las suyas.
-- [ ] **Enviar el formulario de Hevy Labs**: https://form.typeform.com/to/CEbSAyiA (enlace en vivo, repo, 3 capturas, categoría, instrucciones de prueba, privacidad). Nunca incluir claves, secretos ni tokens.
+- [ ] **Probar en local con tu cuenta** (`npm run dev`, http://localhost:5173): Connect with Hevy, responder a la pregunta del gimnasio, abrir un ejercicio. Después, guardar un entreno en Hevy y volver a la pestaña: debe aparecer solo.
+- [ ] Dar nombre y email de contacto para la página de privacidad (`src/views/Privacy.tsx`, líneas 4 y 5). Serán públicos. Si se dejan vacíos, la página enlaza a los issues de GitHub.
+- [ ] En https://developers.hevy.com/apps, comprobar:
+  - scopes: solo `read-workout` y `read-exercise`;
+  - redirect URI de producción: `https://truepr.regueiroangel.tech/api/auth/callback`;
+  - que la descripción diga lo que hace la app (sirve el texto de SUBMISSION.md).
+- [ ] **Publicar en Cloudflare** siguiendo [DEPLOY.md](DEPLOY.md). La sesión de wrangler ha caducado: hace falta `npx wrangler login`.
+- [ ] **Hacer público el repo.** La app enlaza a él y la página de Labs lo pide.
+- [ ] **Pedir la revisión** en la página de la app y marcar **"Include my app in Hevy Labs"**. Cuanto antes: sin aprobación solo entran 10 cuentas, y los jueces usan las suyas.
+- [ ] Probar con 1 o 2 amigos, con cuentas distintas.
+- [ ] Opcional: subir `docs/video/true-pr-demo.mp4` a YouTube como no listado.
+- [ ] **Enviar el formulario** con las respuestas de [SUBMISSION.md](SUBMISSION.md).
 - [ ] Opcional: difundir la app. Community Choice (1.500 €) cuenta las cuentas conectadas a las 23:59 PST del 19-ene-2027.
-- [ ] Decidir el tema iOS (ver sección 4).
 
-## 2. Trabajo del agente (M4)
+## 2. Sin verificar todavía
 
-Hecho el 22-dic-2026: Worker de Cloudflare, cabeceras de seguridad, página de privacidad, aviso antes de conectar, borrado al revocar el acceso, capturas, DEPLOY.md y SUBMISSION.md.
+Todo esto solo se ha probado con un Hevy simulado:
 
-- [ ] Poner el enlace en vivo definitivo en README y SUBMISSION.md tras publicar.
-- [ ] Repetir `npm test`, `npm run build` y una búsqueda de secretos antes de la entrega.
-
-## 3. Sin verificar todavía
-
-- [ ] Login OAuth real de principio a fin (solo probado con un Hevy simulado en los tests).
-- [ ] Importación completa de una cuenta real a través de la app (solo se probó la lógica de records con el historial real del T Bar Row).
+- [ ] Login OAuth real de principio a fin.
 - [ ] Que `POST /api/token` acepte el intercambio sin `redirect_uri` (el ejemplo de los docs no lo envía; si falla, es una línea en `server/auth.ts`).
-- [ ] Comportamiento de Hevy al pedir una página posterior a la última (el código lo trata como 404 = fin).
+- [ ] Qué responde Hevy al pedir una página posterior a la última (el código lo trata como 404 = fin).
 - [ ] Duración real del refresh token (la cookie dura 90 días; Hevy no lo documenta).
-- [ ] La fecha exacta del cambio de gimnasio (8-sep): el T Bar Row no tiene sesiones entre el 5-ago y el 22-oct.
+- [ ] Safari y Firefox.
+- [ ] Si el CSV que exporta Hevy incluye el gimnasio. Si lo incluye, se podría importar.
 
-## 4. iOS (pendiente de decidir)
+## 3. Límites conocidos (no bloquean la entrega)
 
-¿(a) Añadir el login con Hevy a una app iOS que ya existe, o (b) hacer True PR como app iOS?
-
-Si se hace, faltaría:
-- [ ] En el servidor: modo `client=ios` en start/callback, endpoint `redeem` (paquete cifrado con AES-GCM y clave `HANDOFF_KEY`, válido 60 s) y `refresh` con el token en el body.
-- [ ] En la app: `ASWebAuthenticationSession` con `callbackURLScheme: "truepr"`, refresh token en el Keychain y llamadas directas a `api.hevyapp.com` con Bearer.
-- [ ] Para el concurso: TestFlight con enlace público. Requiere Apple Developer Program (99 €/año) y la revisión beta de Apple (alrededor de un día). Recomendación: presentar la web y dejar iOS para después.
-
-## 5. Límites conocidos del MVP (no bloquean la entrega)
-
+- El gimnasio que eliges en Hevy no llega por la API. True PR lo deduce por hashtag, rutina o fecha.
+- La app no recibe nada con la pestaña cerrada: los entrenos nuevos llegan al abrirla.
 - Una sola máquina por gimnasio y ejercicio.
-- Ejercicios de peso corporal, asistidos o de tiempo excluidos de los records.
-- Sin modo oscuro.
-- Dos pestañas abiertas a la vez pueden pisarse el refresh token (de un solo uso).
-- La unidad lbs solo cambia la visualización; Hevy siempre guarda kg.
+- Ejercicios de peso corporal, asistidos o de tiempo excluidos de los récords.
+- La configuración vive en un navegador. Para pasarla a otro: Settings, "Download setup file".
+
+## 4. iOS (después del concurso)
+
+Haría falta un modo de login para apps en el servidor, `ASWebAuthenticationSession` en la app, Apple Developer Program (99 €/año) y la revisión de TestFlight.

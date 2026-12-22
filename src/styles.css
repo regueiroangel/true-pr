@@ -549,7 +549,8 @@ label.check input {
   transition: opacity 0.4s 0.8s;
 }
 .hero-copy {
-  left: calc(var(--seam) + var(--r) + 36px);
+  /* Clear of the disc and of the new gym's number, whichever reaches further. */
+  left: calc(var(--seam) + max(var(--r), var(--r) * 0.385 + min(6.4vw, 11svh) * 2.1) + 36px);
   right: var(--gutter);
   bottom: 4svh;
 }
@@ -646,43 +647,67 @@ label.check input {
 .setup-head h2 {
   font-size: clamp(2rem, 3.6vw, 3.25rem);
 }
-.setup-steps {
-  counter-reset: step;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 28px;
+.setup-head p {
+  max-width: 60ch;
 }
-.setup-steps li {
-  counter-increment: step;
-  position: relative;
-  padding-left: 60px;
+.setup-body {
+  display: grid;
+  gap: 24px;
+  align-content: end;
+  justify-items: start;
+}
+
+/* The last workout, on the field of the gym where it happened. */
+.latest {
+  background: var(--gym);
+  color: var(--ink);
+  margin: 0 calc(var(--gutter) * -1) 56px;
+  padding: clamp(28px, 4vw, 56px) var(--gutter);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 32px 64px;
+}
+.latest-head {
   display: grid;
   gap: 14px;
+  align-content: start;
   justify-items: start;
-  min-height: 40px;
 }
-.setup-steps li::before {
-  content: counter(step);
-  position: absolute;
-  left: 0;
-  top: -8px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
+.latest-head h2 {
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  overflow-wrap: anywhere;
 }
-.setup-steps li.done::before {
-  content: '✓';
+.latest .gymselect {
+  width: auto;
+  max-width: 100%;
+  border: 2px solid #000;
   background: #fff;
-  color: #000;
 }
-.setup-steps .inline-form {
-  width: 100%;
+.latest-records {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 32px 48px;
+}
+.latest-records li {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.latest-records a {
+  font-weight: 650;
+}
+.latest-records .load {
+  font-size: clamp(2.75rem, 5.5vw, 5rem);
+}
+.latest-none {
+  font-size: 1.25rem;
+  max-width: 34ch;
 }
 
 /* Pages */
@@ -1108,6 +1133,12 @@ th {
   flex-direction: column;
   gap: 24px;
 }
+.gymcard header .gymcard-tags {
+  font-size: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
 .gymcard header p {
   margin-top: 14px;
   font-size: 1.25rem;
@@ -1204,8 +1235,75 @@ th {
   gap: 16px;
   align-items: end;
 }
-.split select {
-  min-width: 200px;
+.split input {
+  width: 220px;
+  max-width: 100%;
+}
+.setup .btn-primary,
+.suggest .btn-primary {
+  min-height: 46px;
+}
+.lead {
+  max-width: 68ch;
+}
+code {
+  font: inherit;
+  font-weight: 650;
+}
+.taglist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.taglist li {
+  background: var(--gym);
+  color: var(--ink);
+  padding: 14px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.unknown {
+  display: grid;
+  gap: 12px;
+}
+.routines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 860px;
+}
+.routines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 24px;
+  align-items: end;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.routines li > span {
+  display: grid;
+}
+.joined {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.joined > p {
+  max-width: 68ch;
+}
+.joined .row {
+  align-items: end;
+}
+.joined select {
+  max-width: 420px;
+}
+.why {
+  color: var(--mute);
 }
 .rulelist {
   list-style: none;
@@ -1235,6 +1333,7 @@ th {
   color: var(--gym);
 }
 .rule-desc {
+  order: 1;
   grid-column: 1 / -1;
   color: inherit;
 }
@@ -1387,6 +1486,7 @@ th {
   .steps,
   .promise,
   .setup,
+  .latest,
   .page-head,
   .verdict-big,
   .settings-block {
@@ -1499,6 +1599,7 @@ th {
     grid-column: 1 / -1;
   }
   .rule .btn {
+    order: 2;
     justify-self: start;
   }
   .wtable td {
@@ -1507,6 +1608,21 @@ th {
   .gymselect {
     min-width: 0;
     padding: 8px;
+  }
+  .split,
+  .split label,
+  .split input {
+    width: 100%;
+  }
+  .routines li {
+    grid-template-columns: 1fr 1fr;
+  }
+  .routines li > span {
+    grid-column: 1 / -1;
+  }
+  .wtable th:last-child,
+  .wtable .why {
+    display: none;
   }
   .cg-row {
     grid-template-columns: 1fr 1fr;
@@ -1535,6 +1651,8 @@ th {
   .art,
   .field,
   .gymcard,
+  .latest,
+  .taglist li,
   .rule,
   .hero {
     forced-color-adjust: none;

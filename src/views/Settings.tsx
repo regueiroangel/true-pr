@@ -43,6 +43,7 @@ export function Settings() {
           {source === 'demo'
             ? 'Showing sample data. Nothing comes from a real account.'
             : `Connected to Hevy${meta?.username ? ` as ${meta.username}` : ''}. ${meta?.workoutCount ?? 0} workouts cached in this browser.`}
+          {source !== 'demo' && ' New ones arrive when you open True PR.'}
           {meta?.lastSyncAt ? ` Last sync ${new Date(meta.lastSyncAt).toLocaleString('en-GB')}.` : ''}
         </p>
         <div className="row">
@@ -53,7 +54,7 @@ export function Settings() {
           ) : (
             <>
               <button className="btn btn-primary" disabled={busy} onClick={() => runSync(source)}>
-                Sync new workouts
+                Check for new workouts
               </button>
               <button className="btn" disabled={busy} onClick={() => runSync(source, { full: true })}>
                 Re-import everything
@@ -80,7 +81,7 @@ export function Settings() {
 
       <section className="settings-block">
         <h2>Back up your setup</h2>
-        <p className="muted">Gyms, machines, date ranges and choices made by hand. Workouts are not included: they come from Hevy.</p>
+        <p className="muted">Gyms, machines, dates, routines, joined exercises and choices made by hand. Workouts are not included: they come from Hevy.</p>
         <div className="row">
           <button className="btn" onClick={exportConfig}>
             Download setup file

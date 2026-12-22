@@ -49,10 +49,10 @@ describe('purgeHevyData', () => {
 
   it('removes imported workouts and per-workout choices, keeps the gyms the user typed', async () => {
     await saveCache(gymChangeWorkouts, [], meta);
-    saveConfig({ ...emptyConfig(), gyms: [{ id: 'g1', name: 'Old gym', color: '#000' }], overrides: { w1: 'g1' } });
+    saveConfig({ ...emptyConfig(), gyms: [{ id: 'g1', name: 'Old gym', color: '#000' }], overrides: { w1: 'g1' }, routines: [{ routineId: 'r1', gymId: 'g1', from: null }], merges: { a: 'b' } });
     await purgeHevyData();
     expect(await loadCache()).toEqual({ workouts: [], templates: [], meta: null });
-    expect(loadConfig().overrides).toEqual({});
+    expect(loadConfig()).toMatchObject({ overrides: {}, routines: [], merges: {} });
     expect(loadConfig().gyms.map((g) => g.name)).toEqual(['Old gym']);
   });
 });

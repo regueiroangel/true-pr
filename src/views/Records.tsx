@@ -3,6 +3,7 @@ import { useApp } from '../state';
 import { artName, href, setArt } from '../router';
 import { GymTag, Load } from './parts';
 import { Setup } from './Setup';
+import { Latest } from './Latest';
 import { Disc, fieldBackground } from './Disc';
 import { NO_GYM_KEY, sessionSeries, type ExerciseSummary, type SetRow } from '../lib/records';
 import { byAge, discParts } from '../lib/disc';
@@ -17,7 +18,7 @@ function spread(s: ExerciseSummary): number {
 }
 
 export function Records() {
-  const { summaries, config, gym, workouts, rows } = useApp();
+  const { summaries, config, gym, workouts, rows, duplicates } = useApp();
   const [q, setQ] = useState('');
   const [onlyMixed, setOnlyMixed] = useState(false);
   const currentGym = useMemo(() => {
@@ -34,6 +35,7 @@ export function Records() {
   return (
     <div className="page page-wide">
       <Setup />
+      <Latest />
       <div className="page-head">
         <h1>Records by gym</h1>
         <p>
@@ -50,6 +52,18 @@ export function Records() {
           <input type="checkbox" checked={onlyMixed} onChange={(e) => setOnlyMixed(e.target.checked)} /> Only exercises done at more than one gym ({mixedCount})
         </label>
       </div>
+      {duplicates.length > 0 && (
+        <p className="callout">
+          {duplicates.length === 1 ? 'One exercise looks' : `${duplicates.length} exercises look`} like a copy made for another gym:{' '}
+          {duplicates.slice(0, 5).map((d, i) => (
+            <span key={d.from.templateId}>
+              {i > 0 && ', '}
+              <a href={href('exercise', d.from.templateId)}>{d.from.title}</a>
+            </span>
+          ))}
+          . Open it to join both histories.
+        </p>
+      )}
       {list.length === 0 ? (
         <p className="empty">{q ? `No exercise matches “${q}”.` : 'No weighted sets yet. Log a workout with weight and reps in Hevy, then sync.'}</p>
       ) : (

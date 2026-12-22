@@ -3,6 +3,7 @@ import type { HevyExerciseTemplate, HevySet, HevyWorkout } from './types';
 /**
  * Synthetic sample account (no real data): one lifter, two gyms, equipment changes on 8 Sep 2026.
  * Machine lifts drop because the new machines load differently; the barbell bench press does not.
+ * One workout in November is a visit to the old gym, tagged in Hevy with #oldgym.
  */
 export const DEMO_TEMPLATES: HevyExerciseTemplate[] = [
   { id: 'DEMO-TBAR', title: 'T Bar Row', type: 'weight_reps', equipment: 'machine', primary_muscle_group: 'upper_back' },
@@ -13,6 +14,10 @@ export const DEMO_TEMPLATES: HevyExerciseTemplate[] = [
 ];
 
 export const DEMO_CHANGE_DATE = '2026-09-08';
+
+const VISIT = Date.UTC(2026, 10, 2);
+/** On the visit, the old machines feel as they did in June. */
+const VISIT_LEVEL = Date.UTC(2026, 5, 15);
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -47,7 +52,7 @@ export function demoWorkouts(): HevyWorkout[] {
   const rand = rng(42);
   const out: HevyWorkout[] = [];
   const start = Date.UTC(2026, 2, 2); // 2 Mar 2026
-  const end = Date.UTC(2026, 11, 17);
+  const end = Date.UTC(2026, 11, 16);
   const change = Date.parse(`${DEMO_CHANGE_DATE}T00:00:00Z`);
   let i = 0;
   for (let t = start; t <= end; t += 86_400_000) {
@@ -55,8 +60,9 @@ export function demoWorkouts(): HevyWorkout[] {
     if (dow !== 1 && dow !== 4) continue; // Monday and Thursday
     if (rand() < 0.12) continue; // some missed sessions
     if (t > Date.UTC(2026, 7, 10) && t < change) continue; // summer break before the move
-    const newGym = t >= change;
-    const weeks = (t - (newGym ? change : start)) / (7 * 86_400_000);
+    const visit = t === VISIT;
+    const newGym = t >= change && !visit;
+    const weeks = ((visit ? VISIT_LEVEL : t) - (newGym ? change : start)) / (7 * 86_400_000);
     const exercises = PLANS.map((p, idx) => {
       const base = newGym ? p.newStart : p.oldStart;
       const w = round(base * (1 + p.weeklyGain * weeks), p.step);
@@ -72,8 +78,8 @@ export function demoWorkouts(): HevyWorkout[] {
     out.push({
       id: `demo-${String(++i).padStart(3, '0')}`,
       title: dow === 1 ? 'Upper A' : 'Upper B',
-      description: null,
-      routine_id: null,
+      description: visit ? 'Home for the long weekend #oldgym' : null,
+      routine_id: dow === 1 ? 'demo-upper-a' : 'demo-upper-b',
       start_time: iso,
       end_time: iso,
       exercises,

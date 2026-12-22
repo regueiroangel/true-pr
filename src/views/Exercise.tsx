@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state';
-import { artName, href } from '../router';
+import { artName, go, href } from '../router';
 import { GymTag, Load, Rec } from './parts';
 import { Disc } from './Disc';
 import { followLight } from './light';
@@ -11,6 +11,7 @@ import { NO_GYM_KEY, sessionSeries, type GymExerciseRecords } from '../lib/recor
 import { findEquipment, isValidFactor } from '../lib/effective';
 import { day, num, weight } from '../lib/format';
 import { E1RM_FORMULA_LABEL } from '../lib/e1rm';
+import { keepSeparate, mergeExercise } from '../lib/setup';
 import type { Config, EquipmentEntry } from '../lib/types';
 
 export function ExerciseView({ templateId }: { templateId: string }) {
@@ -104,6 +105,8 @@ export function ExerciseView({ templateId }: { templateId: string }) {
           </div>
         </section>
 
+        <Joined templateId={templateId} />
+
         <details className="table-view">
           <summary>Sessions as a table ({series.length})</summary>
           <div className="scroll-x">
@@ -138,6 +141,76 @@ export function ExerciseView({ templateId }: { templateId: string }) {
         <p className="muted small">Estimated 1RM: {E1RM_FORMULA_LABEL}. Effective load = logged weight × the factor you set. It is your estimate, not a measurement.</p>
       </div>
     </div>
+  );
+}
+
+/** Copies of an exercise (Hevy's help suggests one per gym) counted as one. */
+function Joined({ templateId }: { templateId: string }) {
+  const { summaries, duplicates, setConfig } = useApp();
+  const [other, setOther] = useState('');
+  const s = summaries.find((x) => x.templateId === templateId);
+  if (!s) return null;
+  const suggested = duplicates.filter((d) => d.from.templateId === templateId || d.into.templateId === templateId);
+
+  function join(from: string, into: string) {
+    setConfig((c) => mergeExercise(c, from, into));
+    if (from === templateId) go(`/exercise/${encodeURIComponent(into)}`);
+  }
+
+  return (
+    <section className="joined">
+      <h2>Same exercise under two names</h2>
+      <p className="muted">If you made a copy of this exercise for another gym, join them here. Their sessions count as one exercise, still split by gym. Hevy is not changed.</p>
+      {suggested.map((d) => (
+        <div key={d.from.templateId} className="row">
+          <span>
+            <strong>{d.from.title}</strong> looks like a copy of <strong>{d.into.title}</strong>.
+          </span>
+          <button className="btn btn-small btn-primary" onClick={() => join(d.from.templateId, d.into.templateId)}>
+            Join them
+          </button>
+          <button className="btn btn-small" onClick={() => setConfig((c) => keepSeparate(c, d.from.templateId))}>
+            Keep separate
+          </button>
+        </div>
+      ))}
+      {s.joined.map((j) => (
+        <div key={j.templateId} className="row">
+          <span>
+            Includes <strong>{j.title}</strong>.
+          </span>
+          <button className="btn btn-small" onClick={() => setConfig((c) => keepSeparate(c, j.templateId))}>
+            Separate
+          </button>
+        </div>
+      ))}
+      <div className="row">
+        <label>
+          Join another exercise to this one
+          <select value={other} onChange={(e) => setOther(e.target.value)}>
+            <option value="">Choose an exercise</option>
+            {[...summaries]
+              .filter((x) => x.templateId !== templateId)
+              .sort((a, b) => a.title.localeCompare(b.title))
+              .map((x) => (
+                <option key={x.templateId} value={x.templateId}>
+                  {x.title}
+                </option>
+              ))}
+          </select>
+        </label>
+        <button
+          className="btn"
+          disabled={!other}
+          onClick={() => {
+            join(other, templateId);
+            setOther('');
+          }}
+        >
+          Join
+        </button>
+      </div>
+    </section>
   );
 }
 

@@ -66,6 +66,8 @@ export interface Gym {
   name: string;
   notes?: string;
   color: string;
+  /** Extra hashtags for this gym, besides the one made from its name. */
+  tags?: string[];
 }
 
 /** Equipment for one exercise template at one gym. Absent entry = factor 1.0, uncalibrated. */
@@ -87,6 +89,13 @@ export interface DateRule {
   createdAt: number;
 }
 
+/** A Hevy routine that is always done at one gym, from a date on (null = always). */
+export interface RoutineRule {
+  routineId: string;
+  gymId: string;
+  from: string | null;
+}
+
 export const NO_GYM = '__none__';
 
 export interface Config {
@@ -94,6 +103,9 @@ export interface Config {
   gyms: Gym[];
   equipment: EquipmentEntry[];
   rules: DateRule[];
+  routines: RoutineRule[];
+  /** Duplicate exercise -> exercise it counts as. An exercise mapped to itself was reviewed and stays separate. */
+  merges: Record<string, string>;
   /** workoutId -> gymId, or NO_GYM to force "no gym" for that workout. */
   overrides: Record<string, string>;
   unit: 'kg' | 'lbs';
@@ -105,6 +117,8 @@ export const emptyConfig = (): Config => ({
   gyms: [],
   equipment: [],
   rules: [],
+  routines: [],
+  merges: {},
   overrides: {},
   unit: 'kg',
   includeWarmups: false,

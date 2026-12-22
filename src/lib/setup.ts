@@ -1,0 +1,75 @@
+import { normTag, pickRule } from './assign';
+import { newId, nextGymColor } from './ids';
+import type { Config, DateRule, Gym } from './types';
+
+/** Changes to the setup that need one tap. All return a new config. */
+
+export function prevDay(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The gym with this name (accents, case and spaces ignored), created if it does not exist. */
+export function ensureGym(c: Config, name: string): { config: Config; gym: Gym } {
+  const existing = c.gyms.find((g) => g.name === name.trim()) ?? c.gyms.find((g) => normTag(g.name) === normTag(name));
+  if (existing) return { config: c, gym: existing };
+  const gym: Gym = { id: newId('gym'), name: name.trim(), color: nextGymColor(c.gyms.map((g) => g.color)) };
+  return { config: { ...c, gyms: [...c.gyms, gym] }, gym };
+}
+
+const rule = (gymId: string, from: string | null, to: string | null, createdAt: number): DateRule => ({ id: newId('rule'), gymId, from, to, createdAt });
+
+/** One gym for every workout, past and future. */
+export function oneGym(c: Config, name: string, now = Date.now()): Config {
+  const { config, gym } = ensureGym(c, name);
+  return { ...config, rules: [...config.rules, rule(gym.id, null, null, now)] };
+}
+
+/** "Old gym until the day before, new gym from `date` on." */
+export function splitAt(c: Config, date: string, before: string, after: string, now = Date.now()): Config {
+  const a = ensureGym(c, before);
+  const b = ensureGym(a.config, after);
+  return { ...b.config, rules: [...b.config.rules, rule(a.gym.id, null, prevDay(date), now), rule(b.gym.id, date, null, now + 1)] };
+}
+
+/** The gym that new workouts get by date. */
+export function currentGym(c: Pick<Config, 'rules' | 'gyms'>, today: string): Gym | null {
+  const r = pickRule(c.rules.filter((x) => c.gyms.some((g) => g.id === x.gymId)), today);
+  return c.gyms.find((g) => g.id === r?.gymId) ?? null;
+}
+
+/** "I train here now": ends the open ranges the day before. With no ranges yet, the gym gets the whole history. */
+export function trainHereNow(c: Config, gymId: string, today: string, now = Date.now()): Config {
+  if (c.rules.length === 0) return { ...c, rules: [rule(gymId, null, null, now)] };
+  const rules = c.rules
+    // A range that covers today and starts today was a change made today: replace it.
+    .filter((r) => !(r.from === today && (r.to === null || r.to >= today)))
+    .map((r) => ((r.from === null || r.from < today) && (r.to === null || r.to >= today) ? { ...r, to: prevDay(today) } : r));
+  return { ...c, rules: [...rules, rule(gymId, today, null, now)] };
+}
+
+export function removeGym(c: Config, id: string): Config {
+  return {
+    ...c,
+    gyms: c.gyms.filter((x) => x.id !== id),
+    rules: c.rules.filter((r) => r.gymId !== id),
+    routines: c.routines.filter((r) => r.gymId !== id),
+    equipment: c.equipment.filter((x) => x.gymId !== id),
+    overrides: Object.fromEntries(Object.entries(c.overrides).filter(([, v]) => v !== id)),
+  };
+}
+
+/** Count `from` as `into`, and everything already joined to `from` too. */
+export function mergeExercise(c: Config, from: string, into: string): Config {
+  const target = c.merges[into] ?? into;
+  if (target === from) return c;
+  const merges = Object.fromEntries(Object.entries(c.merges).map(([k, v]) => [k, v === from ? target : v]));
+  delete merges[target];
+  return { ...c, merges: { ...merges, [from]: target } };
+}
+
+/** Keep an exercise on its own, and do not suggest joining it again. */
+export function keepSeparate(c: Config, id: string): Config {
+  return { ...c, merges: { ...c.merges, [id]: id } };
+}

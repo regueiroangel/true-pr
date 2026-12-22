@@ -41,7 +41,8 @@ function sampleRow(): DiscPart[] {
 const OLD_KG = 32.5;
 
 export function Welcome() {
-  const { loadDemo, runSync, sync } = useApp();
+  const { loadDemo, runSync, sync, meta } = useApp();
+  const emptyAccount = meta?.source === 'hevy' && meta.workoutCount === 0;
   const route = useRoute();
   const err = route.query.get('auth_error');
   const busy = sync.kind === 'syncing';
@@ -88,6 +89,11 @@ export function Welcome() {
               {AUTH_ERRORS[err] ?? 'Sign-in failed. Connect again.'}
             </p>
           )}
+          {emptyAccount && (
+            <p className="callout" role="status">
+              You are connected, but your Hevy account has no workouts yet. Log one in Hevy and come back: it will be here. Until then, try the sample data.
+            </p>
+          )}
           <div className="actions">
             <a className={`btn btn-primary${busy ? ' is-disabled' : ''}`} href={connectUrl()}>
               Connect with Hevy
@@ -112,7 +118,7 @@ export function Welcome() {
       </section>
 
       <section className="how">
-        <h2>Three minutes to set up</h2>
+        <h2>Name your gym once. Then just train.</h2>
         <ol className="steps">
           <li>
             <div className="step-art" style={fieldVars(NO_GYM_COLOR)}>
@@ -125,17 +131,17 @@ export function Welcome() {
             <div className="step-art" style={{ background: fieldBackground(parts) }}>
               <Disc parts={parts} maxGrooves={18} />
             </div>
-            <h3>Name your gyms and dates</h3>
-            <p>“Old gym until 7 Sep, new gym from 8 Sep.” True PR spots the day your numbers dropped and suggests it.</p>
+            <h3>Name your gyms</h3>
+            <p>True PR finds the day your numbers fell and asks if you moved. Two names and one button split your whole history.</p>
           </li>
           <li>
             <div className="step-art" style={{ background: fieldBackground(three) }}>
               <Disc parts={three} maxGrooves={18} />
             </div>
-            <h3>See records per gym</h3>
+            <h3>Keep logging in Hevy</h3>
             <p>
-              Best weight, estimated 1RM and set volume, side by side. If you say how a machine loads (a 2:1 cable is 0.5), True PR also estimates the
-              effective load and keeps what you logged as a dashed line.
+              New workouts arrive when you open True PR, already in the right gym, with the records you set there. Away for a day? Add a hashtag like #hotelgym in
+              Hevy.
             </p>
           </li>
         </ol>

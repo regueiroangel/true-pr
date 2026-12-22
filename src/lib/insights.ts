@@ -1,4 +1,16 @@
 import { sessionSeries, type SetRow } from './records';
+import { normTag } from './assign';
+import type { Config, HevyExerciseTemplate } from './types';
+
+function median(v: number[]): number {
+  const s = [...v].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+function lasts(e1rm: number[], i: number, threshold: number): boolean {
+  return median(e1rm.slice(i, i + 3)) < median(e1rm.slice(Math.max(0, i - 3), i)) * (1 - threshold);
+}
 
 export interface ChangeSuggestion {
   /** First session date after the drop (YYYY-MM-DD): a likely first day at the new gym. */
@@ -10,7 +22,8 @@ export interface ChangeSuggestion {
 /**
  * Looks for dates where several exercises drop sharply at once. A real loss of strength is
  * gradual and spread across lifts; a drop of 35%+ in many lifts on the same day usually means
- * different equipment. Suggestion only: the user decides.
+ * different equipment. The drop must last (median of up to three sessions on each side), so one
+ * visit to another gym or one light day is not a change. Suggestion only: the user decides.
  */
 export function suggestEquipmentChanges(rows: SetRow[], threshold = 0.35, windowDays = 21, minExercises = 2): ChangeSuggestion[] {
   const titles = new Map<string, string>();
@@ -21,7 +34,7 @@ export function suggestEquipmentChanges(rows: SetRow[], threshold = 0.35, window
     for (let i = 1; i < s.length; i++) {
       const before = s[i - 1].e1rm;
       const after = s[i].e1rm;
-      if (before > 0 && after < before * (1 - threshold)) drops.push({ date: s[i].date, templateId, before, after, beforeDate: s[i - 1].date });
+      if (before > 0 && after < before * (1 - threshold) && lasts(s.map((x) => x.e1rm), i, threshold)) drops.push({ date: s[i].date, templateId, before, after, beforeDate: s[i - 1].date });
     }
   }
   drops.sort((a, b) => a.date.localeCompare(b.date));
@@ -47,4 +60,30 @@ export function suggestEquipmentChanges(rows: SetRow[], threshold = 0.35, window
     }
   }
   return out.sort((a, b) => b.exercises.length - a.exercises.length || b.date.localeCompare(a.date));
+}
+
+export interface MergeSuggestion {
+  from: { templateId: string; title: string };
+  into: { templateId: string; title: string };
+}
+
+/**
+ * Hevy's help suggests one custom exercise per gym ("Bench Press (Equinox Gym)"), which splits the
+ * history. A custom exercise named like another one plus something else is probably that.
+ */
+export function suggestMerges(
+  exercises: Array<{ templateId: string; title: string }>,
+  templates: Record<string, HevyExerciseTemplate>,
+  config: Pick<Config, 'merges'>,
+): MergeSuggestion[] {
+  const all = exercises.map((e) => ({ templateId: e.templateId, title: e.title, key: normTag(e.title) })).filter((e) => e.key.length >= 4);
+  const out: MergeSuggestion[] = [];
+  for (const e of all) {
+    if (!templates[e.templateId]?.is_custom || config.merges[e.templateId]) continue;
+    const base = all
+      .filter((b) => b.templateId !== e.templateId && e.key.startsWith(b.key) && (e.key !== b.key || !templates[b.templateId]?.is_custom || b.templateId < e.templateId))
+      .sort((a, b) => b.key.length - a.key.length)[0];
+    if (base) out.push({ from: { templateId: e.templateId, title: e.title }, into: { templateId: base.templateId, title: base.title } });
+  }
+  return out;
 }
