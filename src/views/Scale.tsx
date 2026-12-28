@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
-import { applyScale, estimateScale, type ScaleEstimate } from '../lib/scale';
+import { href } from '../router';
+import { applyScale } from '../lib/scale';
+import { difference } from '../lib/difference';
+import type { Difference } from '../lib/machine';
 import { NO_GYM_KEY, type ExerciseSummary, type SessionPoint } from '../lib/records';
 import { fromUnit, num, toUnit, weight } from '../lib/format';
 
@@ -8,7 +11,7 @@ interface Pair {
   gymKey: string;
   /** Kilograms at the reference gym for one here. */
   ratio: number;
-  estimate: ScaleEstimate | null;
+  estimate: Difference | null;
 }
 
 /** "This weight there is that weight here", for machines. Free weights need no translation. */
@@ -19,7 +22,7 @@ export function Scale({ s, series, refGym, onApplied }: { s: ExerciseSummary; se
   const pairs = useMemo<Pair[]>(
     () =>
       others.flatMap((g) => {
-        const estimate = estimateScale(series, g.gymKey, refGym);
+        const estimate = difference(series, g.gymKey, refGym);
         if (g.equipment.calibrated && home?.equipment.calibrated) return [{ gymKey: g.gymKey, ratio: g.equipment.factor / home.equipment.factor, estimate: g.equipment.estimated ? estimate : null }];
         return estimate ? [{ gymKey: g.gymKey, ratio: estimate.ratio, estimate }] : [];
       }),
@@ -36,8 +39,8 @@ export function Scale({ s, series, refGym, onApplied }: { s: ExerciseSummary; se
       <section className="scale">
         <h2>The same effort at each gym</h2>
         <p className="muted">
-          True PR compares two machines from your sessions just before and just after a move. Here there are not enough of them within two months. You can still
-          describe both machines below.
+          True PR compares two machines from your own sessions at both gyms. Here there are too few of them, or too far apart, to say anything useful yet. You
+          can still describe both machines below.
         </p>
       </section>
     );
@@ -95,8 +98,8 @@ export function Scale({ s, series, refGym, onApplied }: { s: ExerciseSummary; se
       </div>
       {guessed.map((p) => (
         <p key={p.gymKey} className="muted small">
-          Your last {p.estimate!.otherSessions > 1 && p.estimate!.refSessions > 1 ? 'sessions' : 'session'} at one gym and first at the other, {p.estimate!.gapDays} days apart: 10 {config.unit} at {gym(p.gymKey).name} were
-          between {num(10 * p.estimate!.low)} and {num(10 * p.estimate!.high)} {config.unit} at {refName}. This assumes your strength did not change in those days.
+          10 {config.unit} at {gym(p.gymKey).name} are between {num(10 * p.estimate!.low, 2)} and {num(10 * p.estimate!.high, 2)} {config.unit} at {refName}, with 95% confidence. From your{' '}
+          {p.estimate!.fromSessions} sessions there and {p.estimate!.toSessions} here, with the progress you made in between taken out. <a href={href('compare')}>Compare the gyms</a>
         </p>
       ))}
       {pending.length > 0 && (

@@ -1357,6 +1357,156 @@ code {
 .compare-pick label {
   flex: 1 1 220px;
 }
+.compare-pick .btn {
+  align-self: end;
+}
+
+/* Difference index: the two gyms as one number each, then every machine on a logarithmic ruler */
+.index,
+.index-empty {
+  margin-bottom: 72px;
+  display: grid;
+  gap: 20px;
+}
+.index-empty p,
+.index-say {
+  max-width: 68ch;
+}
+.index-say {
+  font-size: 1.1875rem;
+}
+.index-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 calc(var(--gutter) * -1);
+}
+.index-pair > div {
+  background: var(--gym);
+  color: var(--ink);
+  padding: 24px var(--gutter) 28px;
+  min-width: 0;
+}
+.index-pair > div:last-child {
+  text-align: right;
+}
+.index-gym {
+  font-size: 1.375rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.index-num {
+  font-size: clamp(4.5rem, 15vw, 12.5rem);
+  font-weight: 850;
+  line-height: 0.86;
+  letter-spacing: -0.045em;
+  margin-top: 18px;
+}
+.forest h3 {
+  font-size: 1.0625rem;
+  margin: 20px 0 4px;
+}
+.forest ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.forest-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 7.5rem;
+  gap: 4px 24px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.forest-name,
+.forest-value {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+.forest-value {
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+.forest-value strong {
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 650;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.linkish:hover {
+  text-decoration-thickness: 2px;
+}
+.forest-plot {
+  position: relative;
+  height: 100%;
+  min-height: 34px;
+}
+/* 100: the two gyms alike */
+.forest-plot::before {
+  content: '';
+  position: absolute;
+  left: var(--same);
+  top: -10px;
+  bottom: -11px;
+  border-left: 1.5px dashed #000;
+}
+.forest-line {
+  position: absolute;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  background: #000;
+}
+.forest-dot {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px;
+  border-radius: 50%;
+  background: #000;
+  box-shadow: 0 0 0 2px #fff;
+}
+.forest-axis {
+  border: 0;
+  padding-top: 6px;
+  color: var(--mute);
+  font-size: 0.875rem;
+}
+.forest-axis .forest-plot::before {
+  bottom: auto;
+  height: 10px;
+}
+.forest-axis .forest-plot > span {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+}
+.forest-note {
+  padding: 10px 0;
+  max-width: 72ch;
+}
+.compare-one {
+  scroll-margin-top: 16px;
+}
+.compare-exercise {
+  display: block;
+  max-width: 420px;
+  margin: 18px 0 32px;
+}
 .verdict-big {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
@@ -1364,11 +1514,12 @@ code {
   align-items: end;
   margin-bottom: 28px;
 }
-.verdict-big h2 {
+.verdict-big h3 {
   font-size: clamp(1.75rem, 3.8vw, 3.25rem);
   letter-spacing: -0.03em;
 }
-.page:not(.page-flush) > .stage {
+.page:not(.page-flush) > .stage,
+.compare-one > .stage {
   margin: 0 calc(var(--gutter) * -1);
 }
 .stage-compact dl > div:not(.field-best) {
@@ -1871,6 +2022,28 @@ code {
 
 /* Phones: the pages are under the thumb */
 @media (max-width: 680px) {
+  .compare-pick {
+    gap: 12px;
+  }
+  .compare-pick label {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+  .forest-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .forest-row .forest-plot {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .forest-axis > span:not(.forest-plot) {
+    display: none;
+  }
+  .forest-value {
+    grid-auto-flow: column;
+    align-items: baseline;
+    gap: 10px;
+  }
   .next-head {
     gap: 18px;
     margin-bottom: 20px;

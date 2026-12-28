@@ -42,7 +42,7 @@ const share = (page) => page.getByRole('button', { name: 'Share' }).click();
 await shots(['0-welcome', '4-question'], { width: 1280, height: 860 }, 1.5, [
   ['1-records', 'records', top('.page-head')],
   ['2-exercise', 'exercise/DEMO-TBAR'],
-  ['3-compare', 'compare'],
+  ['3-compare', 'compare', top('.index')],
   ['5-next', 'next'],
   ['6-scale', 'exercise/DEMO-TBAR', (page) => page.getByRole('button', { name: /^Show all my history/ }).click()],
   ['7-gyms', 'gyms'],

@@ -62,6 +62,25 @@ test.describe('connected', () => {
     await expect(page.getByRole('heading', { name: 'Comparable as logged' })).toBeVisible();
   });
 
+  test('the difference index measures how far apart two gyms are', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    await nav(page, 'Compare');
+    const section = page.getByRole('region', { name: 'Difference index' });
+    await expect(section).toContainText('On a typical machine, 100 kg at Iron House take the same effort as about');
+    const row = section.getByRole('listitem').filter({ hasText: 'T Bar Row' });
+    const value = async () => Number(await row.locator('strong').innerText());
+    const there = await value();
+    expect(there).toBeGreaterThan(25);
+    expect(there).toBeLessThan(60);
+    await page.getByRole('button', { name: 'Swap' }).click();
+    await expect(section).toContainText('100 kg at Basic-Fit');
+    expect((there / 100) * ((await value()) / 100)).toBeCloseTo(1, 1);
+    await section.getByRole('button', { name: 'Lat Pulldown (Cable)' }).click();
+    await expect(page.getByLabel('Exercise')).toHaveValue('PULL');
+  });
+
   test('estimates how two machines compare and puts the history on one scale', async ({ page, context }) => {
     await pretendHevy(context);
     await connect(page);

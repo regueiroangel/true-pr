@@ -12,7 +12,7 @@ You row 32.5 kg at your gym. You move, sit down at a T-bar that loads differentl
 
 True PR splits your history by gym, with one question and one button.
 
-Opening soon at **[truepr.regueiroangel.tech](https://truepr.regueiroangel.tech)**. [Watch the demo](docs/video/true-pr-demo.mp4) (70 seconds, captions, no sound).
+Opening soon at **[truepr.regueiroangel.tech](https://truepr.regueiroangel.tech)**. [Watch the demo](docs/video/true-pr-demo.mp4) (82 seconds, captions, no sound).
 
 ## Test it in two minutes
 
@@ -25,8 +25,9 @@ npm install && npm run dev    # Node 22 or later, http://localhost:5173
 1. Press **Try with sample data**. True PR has found the day this person changed gyms, and says why it thinks so.
 2. Press **Split my history**. Machines now have a record per gym. The bench press keeps one, because a barbell weighs the same everywhere.
 3. Open **T Bar Row** and scroll to *The same effort at each gym*. Press **Show all my history as if at New gym**: what looked like a fall was progress.
-4. Open **Next**: for the next workout, the sets that would be a record at this gym.
-5. Press **Share** on any exercise.
+4. Open **Compare**: the difference index of the two gyms, machine by machine.
+5. Open **Next**: for the next workout, the sets that would be a record at this gym.
+6. Press **Share** on any exercise.
 
 ## What it does
 
@@ -35,7 +36,7 @@ npm install && npm run dev    # Node 22 or later, http://localhost:5173
 | ![The question](docs/screenshots/4-question.png) | **Finds the move by itself.** Several machine exercises jump on the same days and stay there, while your free weights do not. It shows that evidence and asks. Moves up count too. |
 | ![Next](docs/screenshots/5-next.png) | **Tells you what to beat.** The sets that would be a record at the gym you are in, using weights that machine has. It says what counts as a record, not what you should lift. |
 | ![Exercise](docs/screenshots/2-exercise.png) | **Draws each exercise as a record.** One colour per gym, one groove per session, as large as your best weight there. Touch a groove to see its sets. The same numbers are in a table below. |
-| ![Compare](docs/screenshots/3-compare.png) | **Compares only what can be compared.** Two machines are "not comparable" until there is a reason to compare them: your own sessions around the move, or a pulley ratio you know. Estimates carry a ≈ and show their range. |
+| ![Compare](docs/screenshots/3-compare.png) | **Measures how far apart two gyms are.** The difference index: 100 kg at one take the same effort as 48 kg at the other. One per machine, each with its 95% interval, from your own sessions and with your progress taken out. Your free weights are the check. |
 
 <p>
 <img src="docs/screenshots/phone-next.png" width="24%" alt="Next on a phone">
@@ -62,7 +63,7 @@ Hevy lets you tag a gym on a workout, but its API does not return it. If it ever
 - **Records**: best weight, best estimated 1RM and best set volume, each with its set and date. Warm-ups are left out unless you include them.
 - **Estimated 1RM**: [Hevy's published table](https://help.hevyapp.com/hc/en-us/articles/36954464726167-Understanding-Your-Estimated-One-Rep-Max-1RM-in-Hevy), so it matches what you see in Hevy.
 - **Machine or free weight**: Hevy's equipment type decides, then the exercise title. In doubt, it is a machine.
-- **How two machines compare**: the median of your last three sessions before a move against the first three after it, at most 60 days apart. It assumes your strength did not change in those days, and says so.
+- **Difference index**: a statistical model of all your sessions separates what the machine changed from what you changed. In simulated histories where the truth is known, its typical error is 1 to 4%, and up to 9% for an irregular lifter after three months off. [Formulas and tests](docs/difference-index.md).
 - **Left out**: assisted exercises, where more weight makes it easier, and exercises without weight.
 
 The reasons behind these choices are in [docs/decisions.md](docs/decisions.md).

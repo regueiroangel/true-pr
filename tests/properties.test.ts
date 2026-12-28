@@ -3,7 +3,8 @@ import { flattenSets, recordsIn, sessionSeries, summarizeExercises } from '../sr
 import { goalFor } from '../src/lib/targets';
 import { suggestEquipmentChanges } from '../src/lib/insights';
 import { splitAt } from '../src/lib/setup';
-import { applyScale, estimateScale } from '../src/lib/scale';
+import { fitMachines } from '../src/lib/machine';
+import { applyScale } from '../src/lib/scale';
 import { parseConfig } from '../src/lib/storage';
 import { assignWorkout } from '../src/lib/assign';
 import { emptyConfig, type HevyExerciseTemplate, type HevyWorkout } from '../src/lib/types';
@@ -109,7 +110,7 @@ describe('for any history', () => {
       const { config, rows } = setup(seed);
       const [old, now] = config.gyms;
       for (const id of ['M1', 'M2']) {
-        const e = estimateScale(sessionSeries(rows, id), old.id, now.id);
+        const e = fitMachines(sessionSeries(rows, id))?.between(old.id, now.id);
         if (!e) continue;
         seen++;
         expect(e.low).toBeLessThanOrEqual(e.ratio);
