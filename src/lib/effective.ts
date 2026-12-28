@@ -26,6 +26,7 @@ export function effectiveKg(weightKg: number, factor: number): number {
   return weightKg * factor;
 }
 
+/** Limit for a factor typed by hand; it catches 05 written for 0.5. Estimates between two very different stacks can be larger. */
 export const MAX_FACTOR = 10;
 
 export function isValidFactor(n: number): boolean {

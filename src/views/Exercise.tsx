@@ -346,7 +346,7 @@ export function EquipmentEditor({ gymId, templateId }: { gymId: string; template
   const [factor, setFactor] = useState('1');
   const [notes, setNotes] = useState('');
   const f = Number(factor.replace(',', '.'));
-  const valid = isValidFactor(f);
+  const valid = isValidFactor(f) || f === existing?.factor;
 
   function save(e: React.FormEvent) {
     e.preventDefault();

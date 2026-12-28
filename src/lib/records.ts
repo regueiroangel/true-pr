@@ -296,7 +296,8 @@ export function recordsIn(rows: SetRow[], workoutId: string): { records: NewReco
   for (const templateId of new Set(mine.map((r) => r.templateId))) {
     const now = mine.filter((r) => r.templateId === templateId);
     const earlier = rows.filter((r) => r.templateId === templateId && r.startTime < now[0].startTime);
-    const anywhere = now[0].anywhere;
+    // Joined exercises may mix both kinds: then the numbers differ between gyms, as in summarizeExercises.
+    const anywhere = rows.every((r) => r.templateId !== templateId || r.anywhere);
     const here = anywhere ? earlier : earlier.filter((r) => r.gymKey === now[0].gymKey);
     if (here.length === 0) {
       firsts.push(templateId);

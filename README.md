@@ -80,7 +80,7 @@ A static React and TypeScript app, and a small Cloudflare Worker for the sign-in
 | `src/lib` | All the logic, as plain functions without React: records, move detection, comparison, targets, sync |
 | `src/views` | The pages |
 | `server` | OAuth handlers, shared by the Worker and the development server |
-| `tests` | Unit tests; `tests/e2e` has the browser tests and a pretend Hevy |
+| `tests` | Unit tests, some over a hundred made-up histories; `tests/e2e` has the browser tests and a pretend Hevy |
 
 ```sh
 npm test            # unit tests

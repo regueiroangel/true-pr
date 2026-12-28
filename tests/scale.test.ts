@@ -46,6 +46,12 @@ describe('applyScale', () => {
     const [s] = summarizeExercises(flattenSets(ws, c, 'UTC'), c, {}, now);
     expect(s.byGym.find((g) => g.gymKey === old)?.effective.bestWeight?.value).toBeCloseTo(16, 6);
   });
+  it('never replaces a factor the user typed: the other gym gets the estimate', () => {
+    const typed = { gymId: old, templateId: 'T', machine: 'Cable 2:1', factor: 0.5 };
+    const c = applyScale({ ...c0, equipment: [typed] }, 'T', now, [{ gymId: old, ratio: 0.4 }]);
+    expect(c.equipment.find((e) => e.gymId === old)).toEqual(typed);
+    expect(c.equipment.find((e) => e.gymId === now)).toMatchObject({ factor: 1.25, estimated: true });
+  });
   it('leaves a gym without a factor as logged', () => {
     const c = { ...c0, equipment: [{ gymId: now, templateId: 'T', machine: '', factor: 0.5 }] };
     const [s] = summarizeExercises(flattenSets(ws, c, 'UTC'), c, {}, now);

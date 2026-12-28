@@ -1,5 +1,4 @@
 import { createStore, get, set, clear } from 'idb-keyval';
-import { MAX_FACTOR } from './effective';
 import { emptyConfig, type Config, type HevyExerciseTemplate, type HevyWorkout } from './types';
 
 /**
@@ -65,7 +64,7 @@ export function parseConfig(input: unknown): Config {
   return {
     version: 1,
     gyms: arr<Config['gyms'][number]>(o.gyms).filter((g) => g && typeof g.id === 'string' && typeof g.name === 'string').map((g) => ({ ...g, tags: arr<string>(g.tags).filter((t) => typeof t === 'string') })),
-    equipment: arr<Config['equipment'][number]>(o.equipment).filter((e) => e && typeof e.gymId === 'string' && typeof e.templateId === 'string' && typeof e.factor === 'number' && e.factor > 0 && e.factor <= MAX_FACTOR),
+    equipment: arr<Config['equipment'][number]>(o.equipment).filter((e) => e && typeof e.gymId === 'string' && typeof e.templateId === 'string' && typeof e.factor === 'number' && Number.isFinite(e.factor) && e.factor > 0),
     rules: arr<Config['rules'][number]>(o.rules).filter((r) => r && typeof r.id === 'string' && typeof r.gymId === 'string'),
     // Absent in setup files made before 22 Dec 2026.
     routines: arr<Config['routines'][number]>(o.routines).filter((r) => r && typeof r.routineId === 'string' && typeof r.gymId === 'string').map((r) => ({ ...r, from: typeof r.from === 'string' ? r.from : null })),
@@ -100,11 +99,12 @@ export async function clearCache(): Promise<void> {
 /**
  * Access ended in Hevy: drop what came from Hevy (workouts, exercises) and the choices tied to it
  * (per workout, per routine, joined exercises).
- * Gyms, machines and date ranges were typed by the user and stay.
+ * Gyms, machines and date ranges were typed by the user and stay; factors estimated from the workouts go.
  */
 export async function purgeHevyData(): Promise<void> {
   await clearCache();
-  saveConfig({ ...loadConfig(), overrides: {}, routines: [], merges: {}, ignored: [] });
+  const c = loadConfig();
+  saveConfig({ ...c, equipment: c.equipment.filter((e) => !e.estimated), overrides: {}, routines: [], merges: {}, ignored: [] });
 }
 
 export async function clearAll(): Promise<void> {

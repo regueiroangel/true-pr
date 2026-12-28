@@ -35,8 +35,9 @@ export function suggestEquipmentChanges(rows: SetRow[], threshold = 0.35, window
   const free = new Set<string>();
   for (const r of rows) {
     titles.set(r.templateId, r.exerciseTitle);
-    if (r.anywhere) free.add(r.templateId);
+    free.add(r.templateId);
   }
+  for (const r of rows) if (!r.anywhere) free.delete(r.templateId);
   const series = new Map([...titles.keys()].map((id) => [id, sessionSeries(rows, id)]));
   const jumps: Array<{ date: string; templateId: string; before: number; after: number; beforeDate: string }> = [];
   for (const [templateId, s] of series) {
