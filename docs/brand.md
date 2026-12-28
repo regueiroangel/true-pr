@@ -21,7 +21,7 @@ Keep the half ring on the left. Use the mark in black or white only; colour belo
 - **Sector**: a gym. The oldest starts at the bottom and time runs clockwise, so with two gyms the old one is on the left.
 - **Radius**: best weight there, relative to the best of all gyms.
 - **Groove**: a session. The first is nearest the hole. Wider means a higher estimated 1RM. White holds the weight record.
-- **Dashed line**: in effective mode, the weight as logged.
+- **Dashed line**: when history is shown as if at another gym, the weight as logged.
 
 The geometry is in `src/lib/disc.ts` and is unit-tested.
 
@@ -43,3 +43,7 @@ Everything else is a white wall with black ink. Gym colours are never used for b
 ## Type
 
 Archivo only. Its width axis carries load: the heaviest number of a group is set at 125% width and lighter ones get narrower, down to 62%.
+
+## Shared picture
+
+1080 × 1350, drawn in the browser by `src/lib/card.ts`: the disc on its gym fields, the best weight of each gym, the exercise, and the lockup. It uses the same geometry as the screen.

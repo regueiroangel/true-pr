@@ -1,100 +1,102 @@
-<img src="public/icon.svg" width="96" height="96" alt="True PR logo">
+<img src="public/icon.svg" width="88" height="88" alt="">
 
 # True PR
 
-**Personal records per gym and per machine, for Hevy users.**
+**Your PR was set on a different machine.** True PR keeps your [Hevy](https://hevy.com) records per gym, and tells you which ones you can beat today.
 
-Hevy compares every set of an exercise, wherever you lifted it. Change gyms and a 28 kg T-bar row becomes 10 kg on a machine that loads differently, and your "PR" is now a number you can never beat on the equipment you have. The Hevy API has no gym or machine field, so True PR works it out:
+[![CI](https://github.com/regueiroangel/true-pr/actions/workflows/ci.yml/badge.svg)](https://github.com/regueiroangel/true-pr/actions/workflows/ci.yml)
 
-- **One question.** True PR finds the day several lifts dropped together and asks if you moved. Two names and one button split your whole history.
-- **Then just train.** Keep logging in Hevy. New workouts arrive when you open True PR or come back to it, already in the right gym, with the records you set there.
-- **Records per gym.** Best weight, best estimated 1RM and best set volume for each exercise at each gym, with the set and date behind each number.
-- **Machines.** Name the machine you use for an exercise at a gym and, if you want, how it loads (a 2:1 cable is 0.5). True PR then shows *effective load*, clearly marked as your estimate. Logged weights are never changed.
-- **Joined copies.** If you made a custom copy of an exercise for another gym, True PR suggests joining both histories.
-- **Compare two gyms.** Side by side, with an honest verdict: not comparable unless both machines are described.
+![A T-bar row drawn as a disc: 32.5 kg at the old gym, 12.5 kg at the new one](docs/screenshots/0-welcome.png)
 
-### How a workout gets its gym
+You row 32.5 kg at your gym. You move, sit down at a T-bar that loads differently, and stop at 12.5 kg. You are not weaker, but Hevy compares every set of an exercise wherever you lifted it, so your record is now a number this machine will never let you beat.
 
-The first of these that answers wins, and the Where page shows which one it was:
+True PR splits your history by gym, with one question and one button.
 
-1. Your choice for that workout.
-2. A gym hashtag in the Hevy title or description, such as `#hotelgym`. Capitals, accents and hyphens do not matter.
-3. Its routine, if you said it is always done at one gym.
-4. Its date.
+Opening soon at **[truepr.regueiroangel.tech](https://truepr.regueiroangel.tech)**. [Watch the demo](docs/video/true-pr-demo.mp4) (70 seconds, captions, no sound).
 
-Hevy lets you tag a gym on a workout, but its API does not return it (checked on 2026-12-22).
+## Test it in two minutes
 
-True PR is an independent companion app. It is not made, endorsed or operated by Hevy.
-
-Live at https://truepr.regueiroangel.tech (not published yet).
-
-![Welcome](docs/screenshots/0-welcome.png)
-![Records by gym](docs/screenshots/1-records.png)
-![One exercise at two gyms](docs/screenshots/2-exercise.png)
-![Comparing two gyms](docs/screenshots/3-compare.png)
-
-[Demo video](docs/video/true-pr-demo.mp4) (65 seconds, captions, no sound).
-
-*Screenshots and video use the built-in sample data. Built for Hevy Labs 2026.*
-
-## How it works
-
-- Static single-page app (Vite, React, TypeScript) plus a small Cloudflare Worker for the OAuth token exchange (`server/`).
-- Sign in with Hevy (OAuth). Permissions: **read workouts** and **read exercises**. True PR never writes to your Hevy account.
-- Your workouts are cached in your browser (IndexedDB); gyms, machines and dates in localStorage. No database, no analytics, no tracking. "Disconnect and delete my data" in Settings wipes everything.
-- The refresh token lives in an HttpOnly cookie; the server stores nothing and logs no tokens.
-- Estimated 1RM uses [Hevy's published rep-to-percentage table](https://help.hevyapp.com/hc/en-us/articles/36954464726167-Understanding-Your-Estimated-One-Rep-Max-1RM-in-Hevy) (e1RM = weight ÷ %, 50% above 30 reps), so numbers match Hevy's.
-
-## Run locally
-
-Requires Node 22+.
+No Hevy account needed: the sample data is synthetic and runs through the same code as a real account.
 
 ```sh
-npm install
-cp .env.example .env   # then fill it in (see below)
-npm run dev            # http://localhost:5173
+npm install && npm run dev    # Node 22 or later, http://localhost:5173
 ```
 
-Without any configuration, use **Try with sample data** (synthetic, no account).
+1. Press **Try with sample data**. True PR has found the day this person changed gyms, and says why it thinks so.
+2. Press **Split my history**. Machines now have a record per gym. The bench press keeps one, because a barbell weighs the same everywhere.
+3. Open **T Bar Row** and scroll to *The same effort at each gym*. Press **Show all my history as if at New gym**: what looked like a fall was progress.
+4. Open **Next**: for the next workout, the sets that would be a record at this gym.
+5. Press **Share** on any exercise.
 
-### OAuth app
+## What it does
 
-1. Create an app at [developers.hevy.com/apps](https://developers.hevy.com/apps).
-2. Scopes: `read-workout` and `read-exercise`. Nothing else.
-3. Redirect URIs: `http://localhost:5173/api/auth/callback` (and later `https://<your-domain>/api/auth/callback`).
-4. Put the values in `.env`:
-
-| Variable | Where it is used |
+| | |
 |---|---|
-| `HEVY_CLIENT_ID` | server only |
-| `HEVY_CLIENT_SECRET` | server only, never sent to the browser |
-| `HEVY_REDIRECT_URI` | server only; must match a registered redirect URI exactly |
-| `HEVY_API_KEY` | optional, local dev only: adds a "Use local API key" button; the Vite dev server adds the key to requests, the browser never sees it |
+| ![The question](docs/screenshots/4-question.png) | **Finds the move by itself.** Several machine exercises jump on the same days and stay there, while your free weights do not. It shows that evidence and asks. Moves up count too. |
+| ![Next](docs/screenshots/5-next.png) | **Tells you what to beat.** The sets that would be a record at the gym you are in, using weights that machine has. It says what counts as a record, not what you should lift. |
+| ![Exercise](docs/screenshots/2-exercise.png) | **Draws each exercise as a record.** One colour per gym, one groove per session, as large as your best weight there. Touch a groove to see its sets. The same numbers are in a table below. |
+| ![Compare](docs/screenshots/3-compare.png) | **Compares only what can be compared.** Two machines are "not comparable" until there is a reason to compare them: your own sessions around the move, or a pulley ratio you know. Estimates carry a ≈ and show their range. |
 
-The app works for up to 10 Hevy accounts before Hevy reviews it.
+<p>
+<img src="docs/screenshots/phone-next.png" width="24%" alt="Next on a phone">
+<img src="docs/screenshots/phone-exercise.png" width="24%" alt="One exercise on a phone">
+<img src="docs/screenshots/phone-gyms.png" width="24%" alt="Gyms on a phone">
+<img src="docs/screenshots/phone-share.png" width="24%" alt="The picture to share">
+</p>
 
-## Publish
+Also: pictures to share with gym names hidden if you want, a last-workout summary with the records you set there, joining an exercise you copied for another gym, kilograms or pounds, and opening without a connection once you have visited it.
 
-Cloudflare Workers, configured in `wrangler.jsonc`. See [`DEPLOY.md`](DEPLOY.md).
+### After the first day, nothing to fill in
 
-## Test
+Keep logging in Hevy. New workouts arrive when you open True PR, at the gym where you train now. For the exceptions, the first of these that answers wins, and the app shows which one it was:
+
+1. your choice for that workout;
+2. a hashtag in the Hevy title or description, such as `#hotelgym`;
+3. a routine you always do at one gym;
+4. the date.
+
+Hevy lets you tag a gym on a workout, but its API does not return it. If it ever does, this list gets shorter.
+
+## What the numbers mean
+
+- **Records**: best weight, best estimated 1RM and best set volume, each with its set and date. Warm-ups are left out unless you include them.
+- **Estimated 1RM**: [Hevy's published table](https://help.hevyapp.com/hc/en-us/articles/36954464726167-Understanding-Your-Estimated-One-Rep-Max-1RM-in-Hevy), so it matches what you see in Hevy.
+- **Machine or free weight**: Hevy's equipment type decides, then the exercise title. In doubt, it is a machine.
+- **How two machines compare**: the median of your last three sessions before a move against the first three after it, at most 60 days apart. It assumes your strength did not change in those days, and says so.
+- **Left out**: assisted exercises, where more weight makes it easier, and exercises without weight.
+
+The reasons behind these choices are in [docs/decisions.md](docs/decisions.md).
+
+## Privacy
+
+True PR asks Hevy for two permissions, **read workouts** and **read exercises**, and never writes to your account. Workouts and settings stay in your browser: there is no database, no analytics and no tracking. The server only exchanges the sign-in code with Hevy; the refresh token lives in an HttpOnly cookie. "Disconnect and delete my data" removes everything, and so does revoking access in Hevy, except the gyms and dates you typed.
+
+## How it is built
+
+A static React and TypeScript app, and a small Cloudflare Worker for the sign-in. React and `idb-keyval` are the only libraries that reach the browser.
+
+| Folder | What is there |
+|---|---|
+| `src/lib` | All the logic, as plain functions without React: records, move detection, comparison, targets, sync |
+| `src/views` | The pages |
+| `server` | OAuth handlers, shared by the Worker and the development server |
+| `tests` | Unit tests; `tests/e2e` has the browser tests and a pretend Hevy |
 
 ```sh
-npm test          # unit tests (vitest): e1RM table, effective load, gym assignment, setup, records, duplicates, pagination, OAuth function
-npm run build     # type-check + production build into dist/
-npm run smoke     # checks the published site from outside, without signing in
+npm test            # unit tests
+npm run test:e2e    # the built app in Chromium, Firefox and WebKit, desktop and phone (once: npx playwright install)
 ```
 
-Fixtures are synthetic (`tests/fixtures/synthetic.ts`); no real account data is in the repo.
+The browser tests cover first import with a failing page, declined and revoked access, an empty account, a single workout, three gyms in pounds, working without a connection, and automatic accessibility checks on every page. CI runs everything on each push. No real account data is in this repository.
 
-## Docs
+### Connect your own Hevy app
 
-- [`docs/facts.md`](docs/facts.md): what the Hevy docs, rules and API say, with URLs and dates.
-- [`docs/api-notes.md`](docs/api-notes.md): every endpoint True PR calls, with request and response shapes.
-- [`docs/hevy-openapi.json`](docs/hevy-openapi.json): the API spec as fetched on 2026-12-19.
-- [`docs/brand.md`](docs/brand.md): logo, colour, type and how to read a disc.
-- [`DECISIONS.md`](DECISIONS.md): product and technical decisions.
+1. Create an app at [developers.hevy.com/apps](https://developers.hevy.com/apps) with the scopes `read-workout` and `read-exercise`, and the redirect URI `http://localhost:5173/api/auth/callback`.
+2. `cp .env.example .env` and fill in the Client ID and secret. They stay on the server side.
+3. `npm run dev`, then **Connect with Hevy**.
 
-## Licence
+To publish it, see [docs/deploy.md](docs/deploy.md). More: [every Hevy endpoint used](docs/api-notes.md), [what the Hevy docs say, with sources](docs/facts.md), [visual identity](docs/brand.md).
 
-MIT. See [LICENSE](LICENSE).
+---
+
+Built for Hevy Labs 2026. True PR is an independent companion app: it is not made, endorsed or operated by Hevy. [MIT licence](LICENSE).

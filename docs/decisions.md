@@ -2,9 +2,8 @@
 
 One line each: decision; why; alternative considered.
 
-- Repo lives in `~/.t3/projects/true-pr` (the T3 project with the `regueiroangel/true-pr` remote), not `~/work/hevy-truepr/`; that path did not exist and this repo was created for the project; alternative: create `~/work/hevy-truepr` and leave this repo empty.
 - Vite + React + TypeScript SPA, no router or state library; small bundle and few dependencies; alternative: plain TS (more hand-written DOM code).
-- Hosting on Cloudflare Workers with static assets (the owner's domain is there): `server/auth.ts` has Web `Request`/`Response` handlers used by `server/worker.ts` and Vite dev; alternative: a Vercel function (the first version).
+- Hosting on Cloudflare Workers with static assets (static files and the sign-in service in one place): `server/auth.ts` has Web `Request`/`Response` handlers used by `server/worker.ts` and Vite dev; alternative: a Vercel function (the first version).
 - When Hevy access ends, imported workouts, exercises and the choices tied to them (per workout, per routine, joined exercises) are deleted on the next open (Developer Terms §9); gyms, machines and date ranges typed by the user stay; alternative: delete everything.
 - Only Hevy rejecting the user's token counts as access ended; a wrong client secret (`invalid_client`) or an unreachable Hevy does not, or a server mistake would delete every user's imported data; alternative: treat every 401 alike (the first version).
 - One command publishes (`npm run release`): tests, build, upload with both secrets, outside check; the site is never live without its secrets; alternative: separate manual steps.
@@ -19,7 +18,7 @@ One line each: decision; why; alternative considered.
 - Workout cache in IndexedDB (idb-keyval), setup in localStorage; workouts can be several MB, setup is small and easy to export; alternative: everything in localStorage (5 MB cap).
 - Estimated 1RM uses Hevy's published rep-to-percentage table, >30 reps = 50%; matches the numbers users see in Hevy; alternative: Epley (would disagree with Hevy).
 - Warm-up sets excluded from records by default (toggle in Settings); warm-ups are not attempts; alternative: count every set.
-- Sets with null/zero weight or reps are ignored for records; bodyweight and timed exercises have no comparable load; alternative: separate rep records (out of MVP scope).
+- Sets with null/zero weight or reps are ignored for records; bodyweight and timed exercises have no comparable load; alternative: separate rep records.
 - Tie rules: best weight prefers more reps, then the earliest date; e1RM and volume keep the earliest date; a PR is the first time you did it; alternative: latest date wins.
 - Gym assignment uses the workout's local calendar date in the browser's time zone; users think in local days; alternative: UTC date (late-evening sessions would land on the wrong day).
 - A workout's gym comes from the first signal that answers: choice by hand, hashtag in Hevy, routine, date range; most specific first, and the reason is always shown; alternative: dates only (the first version), which made one-day visits a manual fix.
@@ -36,17 +35,26 @@ One line each: decision; why; alternative considered.
 - Sample gyms are removed when the user connects a real account, unless there was a setup before the sample; alternative: keep them, which would leave "Old gym" in a real history.
 - Weight unit starts in pounds for browsers set to US English and kilograms elsewhere; alternative: ask for `read-profile` to read Hevy's unit.
 - Date ranges include both ends; overlapping ranges: the later start wins, then the newer rule; a per-workout choice beats ranges; matches "I moved on X" and short trips inside a long range; alternative: reject overlaps.
-- One machine entry per gym × exercise; covers the reported problem without per-set machine tagging; alternative: several machines per gym with per-workout selection.
-- Missing machine entry = factor 1.0 but "uncalibrated"; records from two gyms are only called comparable (through effective load) when both are calibrated; never silently compares different machines; alternative: always compare logged kg.
-- Effective load = logged kg × user factor, always shown with "≈" and "your estimate", raw weights never changed; honesty about what the data can say; alternative: let users rewrite weights.
+- One machine entry per gym and exercise; covers the reported problem without tagging each set; alternative: several machines per gym chosen per workout.
+- Missing machine entry = factor 1.0 but "uncalibrated"; two gyms are compared only when both machines are known, or when the weight is free; never silently compares different machines; alternative: always compare logged kg.
+- Weights on another machine are shown as if lifted at one gym, the one where you train now: logged kg × factor there ÷ factor here, always with "≈"; logged weights never change; alternative: "effective load" in abstract kilograms (the first version), a number nobody can load on a bar.
 - Factor allowed range (0, 10]; catches typos like 05 instead of 0.5; alternative: any positive number.
-- "Possible equipment change" detector: 2+ exercises whose best session e1RM drops ≥35% within 21 days; suggestion only, the user answers it; alternative: no detection (slower setup).
+- Gym change detector: 2 or more machine exercises whose best session e1RM moves by more than a third within 21 days, up or down, and stays there; free weights that did not move are named as evidence; it only asks, the user answers; alternative: include free weights, which would read a deload or an injury as a move.
 - Sample data mode (synthetic, no account) besides OAuth; lets anyone see the value before connecting and powers the screenshots; alternative: OAuth only.
 - No write to Hevy at all (no pinned notes); pinned notes are visible to the user in Hevy and not needed; alternative: store gym tags as notes.
 - Gym colours are saturated competition-plate hues in a fixed order (blue, red, yellow, green, pink; colour-vision separation checked for all pairs), used as flat fields with black or white ink at 4.5:1 or better; grey field for "no gym"; alternative: coloured marks on white, where yellow and pink would be unreadable.
 - One self-hosted typeface, Archivo Variable (@fontsource-variable); its width axis carries load, so heavier numbers are set wider; no third-party font requests, consistent with "no tracking"; alternative: Google Fonts CDN.
 - Each exercise is drawn as a record disc: one sector per gym, radius = best weight, one groove per session (first session nearest the hole, wider = higher e1RM, white = weight record); sessions share grooves when they do not fit; numbers and a table always accompany it; alternative: cards with numbers only.
-- In effective mode, logged and effective loads share one disc scale and the logged edge stays as a dashed line; alternative: rescale to the effective maximum, which would hide the change.
+- When history is shown as if at one gym, both sizes share one disc scale and the logged edge stays as a dashed line; alternative: rescale to the converted maximum, which would hide the change.
 - The exercise whose records differ most between gyms is shown first and larger on the records page; the rest keep the last-trained order; alternative: strict date order.
 - Sample data mode fills in the two gym names and leaves the button to the user, so everyone sees the same first step as with a real account; alternative: preload the split.
 - Local dev with a personal key: Vite dev server proxies `/dev-hevy/*` GETs and adds `HEVY_API_KEY` server-side; the key never reaches the browser and the proxy is not in the build; alternative: key in a VITE_ variable (would leak into the bundle).
+- Free weights have one record for all gyms: 80 kg on a barbell is 80 kg anywhere. Machines, cables and Smith machines have one per gym. Hevy's equipment type decides, then the title; in doubt it is a machine; alternative: split everything (the first version), which invented a second bench press record.
+- Added weight on bodyweight exercises counts by weight only, without an estimated 1RM, because the body is part of the load and True PR does not know it. Assisted exercises are left out: there, more weight makes it easier; alternative: treat both as ordinary weights.
+- How two machines compare is read from the user's own sessions: the median of the last three before a move against the first three after it, up to 60 days apart, assuming strength did not change. The page shows the range and that assumption, and it can be forgotten with one button; alternative: ask everyone for a pulley ratio they do not know.
+- Next lists sets that would be records, with weights in steps already used on that machine and repetitions from Hevy's table. It does not advise what to lift; alternative: a coach, which many apps are and the data cannot support.
+- The next workout is a guess: the routine of this gym that has waited longest among the recent ones, always changeable; alternative: ask for `read-routine`.
+- Share draws a picture in the browser and hands it to the phone's share sheet. Gym names can be hidden, because they tell where someone trains; alternative: public links, which need a server that stores data.
+- A service worker keeps the app and its files for use without a connection, since many gyms have no signal. Pages come from the network first, so an update is never held back; alternative: online only.
+- On phones the five pages are at the bottom, under the thumb; "Where" became part of Gyms; alternative: a menu button.
+- Browser tests run the production build against a pretend Hevy in Chromium, Firefox and WebKit, with automatic accessibility checks on every page; alternative: unit tests only.

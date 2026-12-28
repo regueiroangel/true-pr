@@ -37,7 +37,7 @@ POST https://hevy.com/api/token
 grant_type=refresh_token&refresh_token=REFRESH_TOKEN&client_id=CLIENT_ID&client_secret=CLIENT_SECRET
 ```
 
-Same response shape, without `username`/`profile_pic`. Refresh tokens are single-use: True PR rotates the `tp_rt` cookie on every refresh and the browser collapses concurrent refreshes into one request.
+Same response shape, without `username`/`profile_pic`. `user_id` tells True PR when another account has signed in on the same browser, so two histories are never mixed. Refresh tokens are single-use: True PR rotates the `tp_rt` cookie on every refresh and the browser collapses concurrent refreshes into one request.
 
 ### 4. Errors
 

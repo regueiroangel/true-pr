@@ -1,6 +1,6 @@
 # Facts (with sources)
 
-Everything below was fetched on **2026-12-19**. Each claim cites the URL it comes from. Where the live docs differ from what the build brief assumed, the difference is listed in [Differences from the brief](#differences-from-the-brief).
+Everything below was fetched on **2026-12-19**. Each claim cites the URL it comes from.
 
 ## Hevy API spec
 
@@ -125,7 +125,7 @@ Fetched through the Zendesk Help Center API (`/api/v2/help_center/en-us/articles
 - In the Hevy app, the gym is chosen on the save screen, filled in from location, history or routine, and can be edited on past workouts ([Gyms](https://www.hevyapp.com/features/gyms/), Hevy help centre).
 - Whether Hevy's CSV export includes the gym: unknown, not tested.
 - Hevy's help centre suggests a custom exercise per gym (for example with the gym's name in brackets) when machines differ. That splits the history; True PR offers to join them.
-- Labs form ([typeform](https://form.typeform.com/to/CEbSAyiA)): asks for the app name in the Developer Portal, the public Client ID, one category, a live link, three screenshots, an optional video of up to 2 minutes, and a privacy policy URL if data is processed. It has no field for a repo, although the Labs page asks for one. All questions are in `SUBMISSION.md`.
+- Labs form ([typeform](https://form.typeform.com/to/CEbSAyiA)): asks for the app name in the Developer Portal, the public Client ID, one category, a live link, three screenshots, an optional video of up to 2 minutes, and a privacy policy URL if data is processed. It has no field for a repo, although the Labs page asks for one.
 - [Article by Hevy's community manager](https://dev.to/danellis_hevy/hevy-labs-eu11000-in-prizes-for-projects-built-with-the-hevy-api-25f): test someone else's account, no workouts, a single workout, other units, several pages and declined access; keep the first version read-only if it only explains past workouts; label estimates.
 - Developer portal: once an app is approved, its page offers a badge for the site or README.
 
@@ -136,24 +136,8 @@ Fetched through the Zendesk Help Center API (`/api/v2/help_center/en-us/articles
 - `POST https://hevy.com/api/token` errors, tested with this app's credentials and made-up codes: `400 {"error":"invalid_grant"}` for an unknown code or refresh token, `401 {"error":"invalid_client"}` for a wrong secret. An unknown code gets the same answer with and without `redirect_uri`.
 - `hevyapp.com/labs/rules` could not be read again (it now asks for a browser check), so the rules above are those of 2026-12-19.
 
-## Reference projects (read only, not copied)
+## Where the sources disagree
 
-- [chrisdoc/hevy-mcp](https://github.com/chrisdoc/hevy-mcp): MCP server; uses a personal API key (Hevy Pro) or a hosted OAuth deployment.
-- [periodize.fit](https://periodize.fit/): reads the Hevy log and writes next-session targets back into routines; syncs daily.
-- [17291856/deload-signal](https://github.com/17291856/deload-signal): Vercel static dashboard + serverless OAuth callback; scopes `read-workout`, `read-routine`, `read-exercise`, `modify-routine` only when the user enables writing; demo data renders without an account.
-
-- [andreuDeveloper/calibra-hevy-labs](https://github.com/andreuDeveloper/calibra-hevy-labs): another Labs entry for the same problem. It splits exercises by machine with `#brand:` tags written into exercise notes, asks for `modify-workout`, and stores data on a server. True PR works by gym, is read-only and has no database.
-
-## Real-data check
-
-The owner's real data was checked read-only on 2026-12-19 (T Bar Row, template `08A2974E`). Results are reported to the owner, not stored in this public repo, because the brief forbids committing user data.
-
-## Differences from the brief
-
-1. `EquipmentCategory` also contains **`none`** (brief listed 8 values without it).
-2. `/v1/exercise_templates` and `/v1/pinned_notes` allow **pageSize up to 100**; only workout-like lists are capped at 10.
-3. The rules say "Hevy Pro is not required to create an integration during the period of the competition", while Developer Terms §4 say "Hevy Pro is required to create an Integration". The rules are the more specific text for the competition; the owner should confirm in the portal.
-4. The rules say "The developer portal currently supports one app per developer account"; the apps page says "You can have up to 10 apps."
-5. The OAuth authorize URL takes **no `scope` parameter**: scopes are chosen in the portal when the app is created, so "narrowest scopes" is a portal setting (see `docs/api-notes.md`).
-6. The brief's "28 → 10 kg on 8 Sep 2026": the real T-bar history has no sessions for several weeks around that date, so the exact switch day cannot be confirmed from that exercise; the drop itself is confirmed (details in the owner report, not in the repo).
-7. Hevy's app does let users tag a gym on a workout (feature page), but the API does not expose it.
+- The Labs rules say "Hevy Pro is not required to create an integration during the period of the competition"; Developer Terms §4 say "Hevy Pro is required to create an Integration". The rules are the more specific text.
+- The rules say "The developer portal currently supports one app per developer account"; the apps page says "You can have up to 10 apps."
+- Hevy's app lets people tag a gym on a workout, but the API does not return it.
