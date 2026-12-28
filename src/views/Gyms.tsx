@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
+import { Setup, Suggestion } from './Setup';
+import { Signals } from './Signals';
+import { Strip } from './Strip';
 import { href } from '../router';
 import { fieldVars } from '../lib/color';
 import { loadWidth } from '../lib/disc';
@@ -9,7 +12,7 @@ import { currentGym, ensureGym, oneGym, removeGym, trainHereNow } from '../lib/s
 import type { Gym } from '../lib/types';
 
 export function Gyms() {
-  const { config, setConfig, workouts, summaries } = useApp();
+  const { config, setConfig, workouts, summaries, suggestions, gym } = useApp();
   const [name, setName] = useState('');
   const counts = useMemo(() => {
     const m = new Map<string, number>();
@@ -30,32 +33,56 @@ export function Gyms() {
     setName('');
   }
 
+  const strip = useMemo(
+    () => workouts.map((w) => ({ w, g: gym(assignWorkout(w, config).gymId ?? 'none') })).map(({ w, g }) => ({ id: w.id, date: localDate(w.start_time), color: g.color, name: g.name })),
+    [workouts, config, gym],
+  );
+  const missing = counts.get('none') ?? 0;
+
+  if (config.gyms.length === 0) {
+    return (
+      <div className="page page-wide">
+        <Setup />
+        <div className="page-head">
+          <h1>Gyms</h1>
+          <p>Answer the question above and every workout, past and future, finds its gym.</p>
+        </div>
+        <Strip items={strip} mark={suggestions[0]?.date} />
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <div className="page-head">
-        <h1>Gyms and machines</h1>
-        <p>New workouts go to the gym where you train now. When you move, press “I train here now” on the new one. A machine entry says how one exercise loads at one gym. Exercises without an entry count as logged.</p>
+        <h1>Gyms</h1>
+        <p>New workouts go to the gym where you train now. When you move, press “I train here now” on the new one.</p>
       </div>
-      <form className="inline-form" onSubmit={add}>
-        <label className="sr-only" htmlFor="gym-name">
-          Gym name
-        </label>
-        <input id="gym-name" placeholder="Gym name" value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn btn-primary" type="submit" disabled={!normTag(name)}>
-          Add gym
-        </button>
-      </form>
-      {config.gyms.length === 0 && <p className="empty">No gyms yet. Add the gym you train at now, and the one you trained at before.</p>}
+      <Strip items={strip} />
+      <Suggestion />
       <div className="gymlist">
         {config.gyms.map((g) => (
           <GymCard key={g.id} g={g} count={counts.get(g.id) ?? 0} titles={titles} of={Math.max(...config.gyms.map((x) => counts.get(x.id) ?? 0))} />
         ))}
       </div>
-      {(counts.get('none') ?? 0) > 0 && config.gyms.length > 0 && (
-        <p className="callout">
-          {counts.get('none')} workouts have no gym yet. <a href={href('assign')}>Set dates</a>
+      <form className="inline-form" onSubmit={add}>
+        <label className="sr-only" htmlFor="gym-name">
+          Gym name
+        </label>
+        <input id="gym-name" placeholder="Another gym" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+        <button className="btn btn-primary" type="submit" disabled={!normTag(name)}>
+          Add gym
+        </button>
+      </form>
+
+      <section className="signals">
+        <h2>How a workout finds its gym</h2>
+        <p>
+          The most specific answer wins: your own choice, then a hashtag, then the routine, then the date.{' '}
+          <a href={href('workouts')}>{missing > 0 ? `See the ${missing} without a gym` : `See all ${workouts.length} workouts`}</a>
         </p>
-      )}
+        <Signals />
+      </section>
     </div>
   );
 }
@@ -131,7 +158,7 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
             <tr>
               <th>Exercise</th>
               <th>Machine</th>
-              <th>Factor</th>
+              <th>Load factor</th>
             </tr>
           </thead>
           <tbody>
@@ -140,15 +167,16 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
                 <td>
                   <a href={href('exercise', e.templateId)}>{titles[e.templateId] ?? e.templateId}</a>
                 </td>
-                <td>{e.machine || 'unnamed'}</td>
-                <td>{num(e.factor, 3)}</td>
+                <td>{e.machine || (e.estimated ? 'From your sessions' : 'Not named')}</td>
+                <td>
+                  {e.estimated && '≈'}
+                  {num(e.factor, 3)}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
-      ) : (
-        <p>No machines described. Open an exercise to describe the machine you use for it here.</p>
-      )}
+      ) : null}
       {!editing && (
         <div className="row">
             {!isCurrent && (
@@ -156,7 +184,7 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
                 className="btn btn-small btn-ink"
                 onClick={() => {
                   setConfig((c) => trainHereNow(c, g.id, today));
-                  setNotice(config.rules.length === 0 ? `All your workouts go to ${g.name}.` : `From ${day(today)}, new workouts go to ${g.name}. If you moved earlier, change the date in Where.`);
+                  setNotice(config.rules.length === 0 ? `All your workouts go to ${g.name}.` : `From ${day(today)}, new workouts go to ${g.name}. If you moved earlier, change the date below.`);
                 }}
               >
                 I train here now

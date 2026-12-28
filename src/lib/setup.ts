@@ -4,11 +4,13 @@ import type { Config, DateRule, Gym } from './types';
 
 /** Changes to the setup that need one tap. All return a new config. */
 
-export function prevDay(ymd: string): string {
+export function addDays(ymd: string, days: number): string {
   const d = new Date(`${ymd}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+export const prevDay = (ymd: string): string => addDays(ymd, -1);
+export const nextDay = (ymd: string): string => addDays(ymd, 1);
 
 /** The gym with this name (accents, case and spaces ignored), created if it does not exist. */
 export function ensureGym(c: Config, name: string): { config: Config; gym: Gym } {
@@ -26,11 +28,26 @@ export function oneGym(c: Config, name: string, now = Date.now()): Config {
   return { ...config, rules: [...config.rules, rule(gym.id, null, null, now)] };
 }
 
-/** "Old gym until the day before, new gym from `date` on." */
+/**
+ * "`before` until the day before, `after` from `date` on", for the stretch around that day only: other moves,
+ * earlier or later, stay as they are.
+ */
 export function splitAt(c: Config, date: string, before: string, after: string, now = Date.now()): Config {
   const a = ensureGym(c, before);
   const b = ensureGym(a.config, after);
-  return { ...b.config, rules: [...b.config.rules, rule(a.gym.id, null, prevDay(date), now), rule(b.gym.id, date, null, now + 1)] };
+  const { rules } = b.config;
+  const eve = prevDay(date);
+  const old = pickRule(rules, eve);
+  const cur = pickRule(rules, date);
+  if (old && cur && old !== cur) {
+    // The ranges already change here: only the names are new.
+    return { ...b.config, rules: rules.map((r) => (r === old ? { ...r, gymId: a.gym.id } : r === cur ? { ...r, gymId: b.gym.id } : r)) };
+  }
+  const ends = rules.map((r) => r.to).filter((d): d is string => d != null && d < date).sort();
+  const starts = rules.map((r) => r.from).filter((d): d is string => d != null && d > date).sort();
+  const from = old ? old.from : ends.length ? nextDay(ends[ends.length - 1]) : null;
+  const to = cur ? cur.to : starts.length ? prevDay(starts[0]) : null;
+  return { ...b.config, rules: [...rules.filter((r) => r !== old && r !== cur), rule(a.gym.id, from, eve, now), rule(b.gym.id, date, to, now + 1)] };
 }
 
 /** The gym that new workouts get by date. */

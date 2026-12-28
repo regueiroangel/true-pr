@@ -8,7 +8,7 @@ describe('effective load', () => {
     expect(effectiveKg(30, 1)).toBe(30);
   });
   it('defaults to factor 1.0, uncalibrated, when no entry exists', () => {
-    expect(equipmentInfo(config, 'g2', 'T')).toEqual({ factor: 1, calibrated: false, machine: null, notes: null });
+    expect(equipmentInfo(config, 'g2', 'T')).toEqual({ factor: 1, calibrated: false, machine: null, notes: null, estimated: false });
   });
   it('returns the entry when present', () => {
     expect(equipmentInfo(config, 'g1', 'T')).toMatchObject({ factor: 0.5, calibrated: true, machine: 'Cable 2:1' });

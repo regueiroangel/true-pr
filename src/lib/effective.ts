@@ -6,6 +6,8 @@ export interface EquipmentInfo {
   calibrated: boolean;
   machine: string | null;
   notes: string | null;
+  /** The factor comes from the user's own sessions (lib/scale.ts), not from the machine's plate. */
+  estimated: boolean;
 }
 
 export function findEquipment(config: Pick<Config, 'equipment'>, gymId: string, templateId: string): EquipmentEntry | undefined {
@@ -14,9 +16,9 @@ export function findEquipment(config: Pick<Config, 'equipment'>, gymId: string, 
 
 export function equipmentInfo(config: Pick<Config, 'equipment'>, gymId: string, templateId: string): EquipmentInfo {
   const e = findEquipment(config, gymId, templateId);
-  if (!e) return { factor: 1, calibrated: false, machine: null, notes: null };
+  if (!e) return { factor: 1, calibrated: false, machine: null, notes: null, estimated: false };
   const factor = Number.isFinite(e.factor) && e.factor > 0 ? e.factor : 1;
-  return { factor, calibrated: true, machine: e.machine || null, notes: e.notes || null };
+  return { factor, calibrated: true, machine: e.machine || null, notes: e.notes || null, estimated: Boolean(e.estimated) };
 }
 
 /** Effective load = logged weight x factor. Raw weights are never modified. */
@@ -24,6 +26,8 @@ export function effectiveKg(weightKg: number, factor: number): number {
   return weightKg * factor;
 }
 
+export const MAX_FACTOR = 10;
+
 export function isValidFactor(n: number): boolean {
-  return Number.isFinite(n) && n > 0 && n <= 10;
+  return Number.isFinite(n) && n > 0 && n <= MAX_FACTOR;
 }

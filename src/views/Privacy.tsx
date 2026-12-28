@@ -11,7 +11,7 @@ export function Privacy() {
     <div className="page privacy">
       <div className="page-head">
         <h1>Privacy</h1>
-        <p>Last updated 22 December 2026.</p>
+        <p>Last updated 28 December 2026.</p>
       </div>
 
       <section className="settings-block">
@@ -26,8 +26,8 @@ export function Privacy() {
       <section className="settings-block">
         <h2>What True PR reads, and why</h2>
         <p>
-          When you connect Hevy, True PR asks to read your workouts and your exercise list, and receives your username and profile picture address. It uses
-          them only to show your records per gym and machine. To know the gym, it looks at each workout’s date, routine and any hashtag you wrote in its title or
+          When you connect Hevy, True PR asks to read your workouts and your exercise list, and receives your account id, username and profile picture address. It
+          uses them only to show your records per gym and machine. To know the gym, it looks at each workout’s date, routine and any hashtag you wrote in its title or
           description. New workouts are read when you open True PR or come back to it. It never writes to your Hevy account.
         </p>
       </section>
@@ -35,7 +35,9 @@ export function Privacy() {
       <section className="settings-block">
         <h2>Where it is kept</h2>
         <ul className="plain">
-          <li>Workouts, exercises, your username and your gym setup: only in this browser (IndexedDB and localStorage). There is no True PR database.</li>
+          <li>Workouts, exercises, your account id and username, and your gym setup: only in this browser (IndexedDB and localStorage). There is no True PR database.</li>
+          <li>The app itself: a copy of its files stays in this browser so it opens without a connection. It contains no data of yours.</li>
+          <li>Pictures you share are drawn in this browser. True PR does not receive them.</li>
           <li>
             Sign-in: three HttpOnly cookies. A one-time state value (10 minutes), the first access token (5 minutes) and the refresh token that keeps you
             connected (90 days, renewed when used). No advertising or analytics cookies.

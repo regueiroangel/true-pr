@@ -10,8 +10,9 @@ export function fromUnit(v: number, unit: Config['unit']): number {
   return unit === 'lbs' ? v * KG_PER_LB : v;
 }
 
-/** 27.5 -> "27.5", 100 -> "100", 104.938 -> "104.9" */
+/** 27.5 -> "27.5", 100 -> "100", 104.938 -> "104.9". Quarter steps stay whole: 13.75 -> "13.75", as in Hevy. */
 export function num(n: number, digits = 1): string {
+  if (digits === 1 && Math.abs(n * 4 - Math.round(n * 4)) < 1e-6) return String(Math.round(n * 4) / 4);
   const r = Math.round(n * 10 ** digits) / 10 ** digits;
   return String(r);
 }

@@ -77,6 +77,8 @@ export interface EquipmentEntry {
   machine: string;
   /** Effective load factor: effective kg = logged kg x factor. Free number chosen by the user. */
   factor: number;
+  /** Read from the user's sessions around a move instead of typed. */
+  estimated?: boolean;
   notes?: string;
 }
 
@@ -108,6 +110,8 @@ export interface Config {
   merges: Record<string, string>;
   /** workoutId -> gymId, or NO_GYM to force "no gym" for that workout. */
   overrides: Record<string, string>;
+  /** Days (YYYY-MM-DD) of possible moves the user said were not one. */
+  ignored: string[];
   unit: 'kg' | 'lbs';
   includeWarmups: boolean;
 }
@@ -120,6 +124,7 @@ export const emptyConfig = (): Config => ({
   routines: [],
   merges: {},
   overrides: {},
+  ignored: [],
   unit: 'kg',
   includeWarmups: false,
 });

@@ -1,4 +1,5 @@
-import { createStore, del, get, set, clear } from 'idb-keyval';
+import { createStore, get, set, clear } from 'idb-keyval';
+import { MAX_FACTOR } from './effective';
 import { emptyConfig, type Config, type HevyExerciseTemplate, type HevyWorkout } from './types';
 
 /**
@@ -14,6 +15,8 @@ export interface CacheMeta {
   source: DataSource;
   lastSyncAt: string | null; // ISO, used as `since` for /v1/workouts/events
   username: string | null;
+  /** Hevy account the cache belongs to. */
+  userId?: string | null;
   workoutCount: number;
   /** Sample data only: there was no setup before it, so what is there now belongs to the sample. */
   sampleSetup?: boolean;
@@ -38,6 +41,15 @@ export function saveConfig(c: Config): void {
   localStorage.setItem(CONFIG_KEY, JSON.stringify(c));
 }
 
+/** Calls back when another tab changes the setup, so two open tabs never overwrite each other. */
+export function onConfigChange(fn: (c: Config) => void): () => void {
+  const listen = (e: StorageEvent) => {
+    if (e.key === CONFIG_KEY || e.key === null) fn(loadConfig());
+  };
+  window.addEventListener('storage', listen);
+  return () => window.removeEventListener('storage', listen);
+}
+
 function strings(v: unknown): Record<string, string> {
   if (!v || typeof v !== 'object') return {};
   return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string'));
@@ -53,12 +65,13 @@ export function parseConfig(input: unknown): Config {
   return {
     version: 1,
     gyms: arr<Config['gyms'][number]>(o.gyms).filter((g) => g && typeof g.id === 'string' && typeof g.name === 'string').map((g) => ({ ...g, tags: arr<string>(g.tags).filter((t) => typeof t === 'string') })),
-    equipment: arr<Config['equipment'][number]>(o.equipment).filter((e) => e && typeof e.gymId === 'string' && typeof e.templateId === 'string' && typeof e.factor === 'number'),
+    equipment: arr<Config['equipment'][number]>(o.equipment).filter((e) => e && typeof e.gymId === 'string' && typeof e.templateId === 'string' && typeof e.factor === 'number' && e.factor > 0 && e.factor <= MAX_FACTOR),
     rules: arr<Config['rules'][number]>(o.rules).filter((r) => r && typeof r.id === 'string' && typeof r.gymId === 'string'),
     // Absent in setup files made before 22 Dec 2026.
     routines: arr<Config['routines'][number]>(o.routines).filter((r) => r && typeof r.routineId === 'string' && typeof r.gymId === 'string').map((r) => ({ ...r, from: typeof r.from === 'string' ? r.from : null })),
     merges: strings(o.merges),
     overrides: strings(o.overrides),
+    ignored: arr<string>(o.ignored).filter((d) => typeof d === 'string'),
     unit: o.unit === 'lbs' ? 'lbs' : base.unit,
     includeWarmups: Boolean(o.includeWarmups),
   };
@@ -91,7 +104,7 @@ export async function clearCache(): Promise<void> {
  */
 export async function purgeHevyData(): Promise<void> {
   await clearCache();
-  saveConfig({ ...loadConfig(), overrides: {}, routines: [], merges: {} });
+  saveConfig({ ...loadConfig(), overrides: {}, routines: [], merges: {}, ignored: [] });
 }
 
 export async function clearAll(): Promise<void> {
@@ -99,4 +112,3 @@ export async function clearAll(): Promise<void> {
   localStorage.removeItem(CONFIG_KEY);
 }
 
-export { del };

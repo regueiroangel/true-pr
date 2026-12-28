@@ -74,6 +74,15 @@ export function HistoryChart({ points, gym, unit, label, active, onActive }: Pro
       });
       best.add(bi);
     }
+    // Highest first: a label that would cover a higher one is left out, its ring stays.
+    const labels: Array<{ pt: (typeof xy)[number]; lx: number | null; ink: string }> = [];
+    for (const pt of [...best].map((i) => xy[i]).sort((a, b) => b.v - a.v)) {
+      const run = runs.find((r) => r.pts.includes(pt))!;
+      // Inside its own field when the field is wide enough to hold it.
+      const lx = run.x1 - run.x0 > 88 ? Math.min(Math.max(pt.x, run.x0 + 44), run.x1 - 44) : Math.min(Math.max(pt.x, M.left + 44), w - 44);
+      const covers = labels.some((l) => l.lx != null && Math.abs(l.lx - lx) < 84 && Math.abs(l.pt.y - pt.y) < 22);
+      labels.push({ pt, lx: covers ? null : lx, ink: (runs.find((r) => lx >= r.x0 && lx < r.x1) ?? run).gymKey });
+    }
     // Month ticks
     const months: Array<{ x: number; label: string }> = [];
     const d = new Date(t0);
@@ -86,7 +95,7 @@ export function HistoryChart({ points, gym, unit, label, active, onActive }: Pro
       if (k++ % every === 0 && x(d.getTime()) < w - 24) months.push({ x: x(d.getTime()), label: d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' }) + (d.getUTCMonth() === 0 ? ` ${d.getUTCFullYear()}` : '') });
       d.setUTCMonth(d.getUTCMonth() + 1);
     }
-    return { xy, runs, best, ticks, y, months };
+    return { xy, runs, labels, ticks, y, months };
   }, [points, unit, w]);
 
   if (!geo) return null;
@@ -146,20 +155,16 @@ export function HistoryChart({ points, gym, unit, label, active, onActive }: Pro
             </text>
           ))}
           {!h &&
-            [...geo.best].map((i) => {
-              const pt = geo.xy[i];
-              const run = geo.runs.find((r) => r.pts.includes(pt))!;
-              // Keep the label inside its own field when the field is wide enough to hold it.
-              const lx = run.x1 - run.x0 > 88 ? Math.min(Math.max(pt.x, run.x0 + 44), run.x1 - 44) : Math.min(Math.max(pt.x, M.left + 44), w - 44);
-              return (
-                <g key={i} fill={inkOf(pt.p.gymKey)}>
-                  <circle cx={pt.x} cy={pt.y} r="8" fill="none" stroke={inkOf(pt.p.gymKey)} strokeWidth="2.5" />
-                  <text x={lx} y={pt.y - 20} textAnchor="middle" className="chart-best">
+            geo.labels.map(({ pt, lx, ink }) => (
+              <g key={pt.p.workoutId}>
+                <circle cx={pt.x} cy={pt.y} r="8" fill="none" stroke={inkOf(pt.p.gymKey)} strokeWidth="2.5" />
+                {lx != null && (
+                  <text x={lx} y={pt.y - 20} textAnchor="middle" className="chart-best" fill={inkOf(ink)}>
                     {num(pt.v)} {unit}
                   </text>
-                </g>
-              );
-            })}
+                )}
+              </g>
+            ))}
           {h && (
             <g stroke={inkOf(h.p.gymKey)}>
               <line x1={h.x} x2={h.x} y1={0} y2={H - M.bottom} strokeWidth="1.5" />

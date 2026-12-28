@@ -24,6 +24,19 @@ describe('one-tap setup', () => {
     expect(c.gyms).toHaveLength(2);
     expect([gymOn(c, '2026-09-07'), gymOn(c, '2026-09-08'), gymOn(c, '2030-01-01')]).toEqual(['Old gym', 'New gym', 'New gym']);
   });
+  it('a second move keeps the first one, in either order', () => {
+    for (const days of [['2026-03-01', '2026-09-08'], ['2026-09-08', '2026-03-01']]) {
+      const names: Record<string, [string, string]> = { '2026-03-01': ['A', 'B'], '2026-09-08': ['B', 'C'] };
+      const c = days.reduce((acc, d) => splitAt(acc, d, ...names[d]), emptyConfig());
+      expect(['2026-02-28', '2026-03-01', '2026-09-07', '2026-09-08', '2030-01-01'].map((d) => gymOn(c, d))).toEqual(['A', 'B', 'B', 'C', 'C']);
+      expect(c.rules).toHaveLength(3);
+    }
+  });
+  it('answering the same day again only changes the names', () => {
+    const c = splitAt(splitAt(emptyConfig(), '2026-03-01', 'A', 'B'), '2026-03-01', 'A', 'C');
+    expect([gymOn(c, '2026-02-28'), gymOn(c, '2026-03-01')]).toEqual(['A', 'C']);
+    expect(c.rules).toHaveLength(2);
+  });
   it('"I train here now" moves only new workouts, and can be corrected the same day', () => {
     let c = oneGym(emptyConfig(), 'A');
     c = { ...c, gyms: [...c.gyms, { id: 'b', name: 'B', color: '#111' }, { id: 'c', name: 'C', color: '#222' }] };

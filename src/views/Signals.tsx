@@ -1,40 +1,31 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../state';
-import { Strip } from './Strip';
-import { Suggestion } from './Setup';
-import { GymSelect } from './GymSelect';
 import { fieldVars } from '../lib/color';
-import { href } from '../router';
-import { assignWorkout, findOverlaps, gymTags, localDate, reason, routinesUsed, unknownTags } from '../lib/assign';
+import { findOverlaps, gymTags, routinesUsed, unknownTags } from '../lib/assign';
 import { ensureGym } from '../lib/setup';
 import { newId } from '../lib/ids';
 import { day } from '../lib/format';
 import type { DateRule } from '../lib/types';
 
-export function Assign() {
-  const { config, setConfig, workouts, suggestions, gym } = useApp();
+function Signal({ title, state, open, children }: { title: string; state: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="signal" open={open}>
+      <summary>
+        <h3>{title}</h3>
+        <span className="muted">{state}</span>
+      </summary>
+      <div className="signal-body">{children}</div>
+    </details>
+  );
+}
+
+/** The three ways a workout finds its gym by itself: date, hashtag, routine. */
+export function Signals() {
+  const { config, setConfig, workouts, gym } = useApp();
   const overlaps = useMemo(() => findOverlaps(config.rules), [config.rules]);
-  const [showAll, setShowAll] = useState(false);
   const [allRoutines, setAllRoutines] = useState(false);
   const routines = useMemo(() => routinesUsed(workouts), [workouts]);
   const unknown = useMemo(() => unknownTags(workouts, config.gyms), [workouts, config.gyms]);
-
-  if (config.gyms.length === 0) {
-    return (
-      <div className="page">
-        <div className="page-head">
-          <h1>Where you trained</h1>
-        </div>
-        <p className="empty">
-          Name your gym first. <a href={href('records')}>Set it up</a>
-        </p>
-      </div>
-    );
-  }
-
-  const assigned = workouts.map((w) => ({ w, a: assignWorkout(w, config), date: localDate(w.start_time) }));
-  const unassigned = assigned.filter((x) => x.a.gymId == null).length;
-  const shown = showAll ? assigned : assigned.slice(0, 40);
 
   function addRule(r: Partial<DateRule> = {}) {
     setConfig((c) => ({ ...c, rules: [...c.rules, { id: newId('rule'), gymId: r.gymId ?? c.gyms[0].id, from: r.from ?? null, to: r.to ?? null, createdAt: Date.now() }] }));
@@ -60,24 +51,8 @@ export function Assign() {
   }
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <h1>Where you trained</h1>
-        <p>
-          Every workout finds its gym by itself, new ones too. True PR looks at four things and stops at the first that answers: your choice for that
-          workout, a gym hashtag in Hevy, its routine, its date.
-        </p>
-      </div>
-
-      <Strip
-        items={assigned.map(({ w, a, date }) => ({ id: w.id, date, color: gym(a.gymId ?? 'none').color, name: gym(a.gymId ?? 'none').name }))}
-        mark={config.rules.length === 0 ? suggestions[0]?.date : null}
-      />
-
-      <Suggestion />
-
-      <section className="rules">
-        <h2>Date ranges</h2>
+    <>
+      <Signal title="By date" state={config.rules.length === 0 ? 'No dates yet' : `${config.rules.length} ${config.rules.length === 1 ? 'range' : 'ranges'}`} open>
         {config.rules.length === 0 && <p className="muted">No ranges yet. Add one per gym, for example “Old gym, until 7 Sep 2026”. A range without an end also covers the workouts you have not done yet.</p>}
         <ul className="rulelist">
           {config.rules.map((r) => (
@@ -119,10 +94,9 @@ export function Assign() {
             The range that starts later wins on shared days.
           </p>
         )}
-      </section>
+      </Signal>
 
-      <section className="rules">
-        <h2>Hashtags in Hevy</h2>
+      <Signal title="By hashtag in Hevy" state={config.gyms.map((g) => `#${gymTags(g)[0]}`).join(' ')} open={unknown.length > 0}>
         <p className="lead">
           Training somewhere else for a day? Write the gym as a hashtag in the workout description or title when you save it in Hevy. Capitals, accents and hyphens
           do not matter.
@@ -148,11 +122,10 @@ export function Assign() {
             </div>
           </div>
         )}
-      </section>
+      </Signal>
 
       {routines.length > 0 && (
-        <section className="rules">
-          <h2>Routines</h2>
+        <Signal title="By routine" state={config.routines.length === 0 ? 'None fixed' : `${config.routines.length} fixed`} open={config.routines.length > 0}>
           <p className="lead">If you always do a routine at the same gym, say so once. It beats the date.</p>
           <ul className="routines">
             {(allRoutines ? routines : routines.slice(0, 6)).map((r) => {
@@ -191,51 +164,9 @@ export function Assign() {
               Show all {routines.length} routines
             </button>
           )}
-        </section>
+        </Signal>
       )}
 
-      <section className="wlist">
-        <h2>Workouts</h2>
-        <p className="muted">
-          {workouts.length - unassigned} of {workouts.length} assigned.
-          {Object.keys(config.overrides).length > 0 && (
-            <>
-              {' '}
-              {Object.keys(config.overrides).length} set by hand.{' '}
-              <button className="link" onClick={() => setConfig((c) => ({ ...c, overrides: {} }))}>
-                Clear choices made by hand
-              </button>
-            </>
-          )}
-        </p>
-        <table className="wtable">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Workout</th>
-              <th>Gym</th>
-              <th>Why</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map(({ w, a, date }) => (
-              <tr key={w.id}>
-                <td className="nowrap">{day(date)}</td>
-                <td>{w.title}</td>
-                <td>
-                  <GymSelect w={w} id={`ov-${w.id}`} label={`Gym for ${w.title} on ${day(date)}`} />
-                </td>
-                <td className="why small">{reason(a)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!showAll && assigned.length > shown.length && (
-          <button className="btn" onClick={() => setShowAll(true)}>
-            Show all {assigned.length} workouts
-          </button>
-        )}
-      </section>
-    </div>
+    </>
   );
 }

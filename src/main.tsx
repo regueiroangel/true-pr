@@ -15,3 +15,19 @@ createRoot(document.getElementById('root')!).render(
     </Crash>
   </StrictMode>,
 );
+
+// Opens without a connection. The page asks again for the files it already loaded, so the first visit is enough.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker
+      .register('/sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then(() => navigator.serviceWorker.controller ?? new Promise((done) => navigator.serviceWorker.addEventListener('controllerchange', done, { once: true })))
+      // A font still on its way is not in the list below yet.
+      .then(() => document.fonts.ready)
+      .then(() => {
+        for (const r of performance.getEntriesByType('resource')) if (r.name.startsWith(`${location.origin}/assets/`)) void fetch(r.name).catch(() => undefined);
+      })
+      .catch(() => undefined);
+  });
+}

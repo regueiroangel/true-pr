@@ -132,7 +132,7 @@ export function Welcome() {
               <Disc parts={parts} maxGrooves={18} />
             </div>
             <h3>Name your gyms</h3>
-            <p>True PR finds the day your numbers fell and asks if you moved. Two names and one button split your whole history.</p>
+            <p>True PR finds the day your machine numbers jumped and asks if you moved. Two names and one button split your whole history.</p>
           </li>
           <li>
             <div className="step-art" style={{ background: fieldBackground(three) }}>
@@ -140,8 +140,8 @@ export function Welcome() {
             </div>
             <h3>Keep logging in Hevy</h3>
             <p>
-              New workouts arrive when you open True PR, already in the right gym, with the records you set there. Away for a day? Add a hashtag like #hotelgym in
-              Hevy.
+              New workouts arrive when you open True PR, already in the right gym. The Next page then lists the sets that would be a record there. Away for a day?
+              Add a hashtag like #hotelgym in Hevy.
             </p>
           </li>
         </ol>

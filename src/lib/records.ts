@@ -1,6 +1,7 @@
 import { estimate1RM } from './e1rm';
 import { assignWorkout, localDate, type Assignment } from './assign';
 import { equipmentInfo, type EquipmentInfo } from './effective';
+import { loadKind } from './load';
 import type { Config, HevyExerciseTemplate, HevyWorkout } from './types';
 
 export const NO_GYM_KEY = 'none';
@@ -20,6 +21,10 @@ export interface SetRow {
   reps: number;
   gymKey: string; // gym id or NO_GYM_KEY
   assignment: Assignment;
+  /** The kilograms mean the same at every gym (free weights), so records count everywhere. */
+  anywhere: boolean;
+  /** Weight added to the body: no estimated 1RM. */
+  added: boolean;
 }
 
 export interface RecordHit {
@@ -43,6 +48,8 @@ export interface GymExerciseRecords {
   equipment: EquipmentInfo;
   raw: RecordSet;
   effective: RecordSet;
+  /** Effective kg = logged kg x scale. */
+  scale: number;
   setCount: number;
   sessionCount: number;
   firstDate: string | null;
@@ -58,6 +65,11 @@ export interface ExerciseSummary {
   overall: RecordSet;
   overallGymKey: { bestWeight: string | null; bestE1rm: string | null; bestVolume: string | null };
   lastDate: string;
+  /** Same kilograms at every gym (free weights): one record for all gyms is fair. */
+  anywhere: boolean;
+  added: boolean;
+  /** The gym whose kilograms the effective numbers are in, when some machine has a load factor. */
+  scaleGym: string | null;
   /** Other Hevy exercises counted as this one. */
   joined: Array<{ templateId: string; title: string }>;
 }
@@ -66,13 +78,22 @@ export function isWorkingSet(type: string, includeWarmups: boolean): boolean {
   return includeWarmups || type !== 'warmup';
 }
 
-/** Flatten workouts into weighted working sets with gym assignment. Sets without weight or reps are skipped. */
-export function flattenSets(workouts: HevyWorkout[], config: Config, timeZone?: string): SetRow[] {
+/**
+ * Flatten workouts into weighted working sets with gym assignment. Sets without weight or reps are skipped,
+ * and so are assisted exercises, where more weight is easier.
+ */
+export function flattenSets(workouts: HevyWorkout[], config: Config, timeZone?: string, templates: Record<string, HevyExerciseTemplate> = {}): SetRow[] {
   const rows: SetRow[] = [];
+  const described = new Set(config.equipment.map((e) => e.templateId));
   for (const w of workouts) {
     const assignment = assignWorkout(w, config, timeZone);
     const date = localDate(w.start_time, timeZone);
     for (const ex of w.exercises ?? []) {
+      const templateId = config.merges[ex.exercise_template_id] ?? ex.exercise_template_id;
+      const kind = loadKind(templates[ex.exercise_template_id], ex.title);
+      if (kind === 'assisted') continue;
+      // Describing a machine for a free-weight exercise says that its numbers do differ between gyms.
+      const anywhere = kind !== 'machine' && !described.has(templateId);
       for (const s of ex.sets ?? []) {
         if (!isWorkingSet(s.type, config.includeWarmups)) continue;
         if (s.weight_kg == null || s.reps == null) continue;
@@ -82,7 +103,7 @@ export function flattenSets(workouts: HevyWorkout[], config: Config, timeZone?: 
           workoutTitle: w.title,
           startTime: w.start_time,
           date,
-          templateId: config.merges[ex.exercise_template_id] ?? ex.exercise_template_id,
+          templateId,
           sourceId: ex.exercise_template_id,
           exerciseTitle: ex.title,
           setIndex: s.index,
@@ -91,6 +112,8 @@ export function flattenSets(workouts: HevyWorkout[], config: Config, timeZone?: 
           reps: s.reps,
           gymKey: assignment.gymId ?? NO_GYM_KEY,
           assignment,
+          anywhere,
+          added: kind === 'added',
         });
       }
     }
@@ -125,7 +148,7 @@ export function computeRecords(rows: SetRow[], factor = 1): RecordSet {
     const w = r.weightKg * factor;
     const h = hit(r, w);
     if (better(h, out.bestWeight, 'weight')) out.bestWeight = h;
-    const e = estimate1RM(w, r.reps);
+    const e = r.added ? null : estimate1RM(w, r.reps);
     if (e != null) {
       const he = hit(r, e);
       if (better(he, out.bestE1rm, 'e1rm')) out.bestE1rm = he;
@@ -146,6 +169,8 @@ export function summarizeExercises(
   rows: SetRow[],
   config: Config,
   templates: Record<string, HevyExerciseTemplate> = {},
+  /** Where the user trains now: effective numbers are given in this gym's kilograms when it has a load factor. */
+  home: string | null = null,
 ): ExerciseSummary[] {
   const byTemplate = new Map<string, SetRow[]>();
   for (const r of rows) {
@@ -161,16 +186,22 @@ export function summarizeExercises(
       if (g) g.push(r);
       else byGymRows.set(r.gymKey, [r]);
     }
+    const infoOf = (key: string): EquipmentInfo => (key === NO_GYM_KEY ? { factor: 1, calibrated: false, machine: null, notes: null, estimated: false } : equipmentInfo(config, key, templateId));
+    const newestFirst = [...byGymRows].map(([key, r]) => ({ key, last: r.reduce((m, x) => (x.date > m ? x.date : m), '') })).sort((a, b) => b.last.localeCompare(a.last));
+    const calibrated = newestFirst.map((g) => g.key).filter((k) => infoOf(k).calibrated);
+    const scaleGym = home && calibrated.includes(home) ? home : (calibrated[0] ?? null);
+    const scale = scaleGym ? infoOf(scaleGym).factor : 1;
     const byGym: GymExerciseRecords[] = [];
     for (const [gymKey, gRows] of byGymRows) {
-      const equipment = gymKey === NO_GYM_KEY ? { factor: 1, calibrated: false, machine: null, notes: null } : equipmentInfo(config, gymKey, templateId);
+      const equipment = infoOf(gymKey);
       const dates = gRows.map((r) => r.date).sort();
       byGym.push({
         gymKey,
         templateId,
         equipment,
         raw: computeRecords(gRows, 1),
-        effective: computeRecords(gRows, equipment.factor),
+        scale: equipment.calibrated ? equipment.factor / scale : 1,
+        effective: computeRecords(gRows, equipment.calibrated ? equipment.factor / scale : 1),
         setCount: gRows.length,
         sessionCount: new Set(gRows.map((r) => r.workoutId)).size,
         firstDate: dates[0] ?? null,
@@ -194,6 +225,9 @@ export function summarizeExercises(
         bestVolume: recordGym(list, overall.bestVolume),
       },
       lastDate,
+      anywhere: list.every((r) => r.anywhere),
+      added: list.every((r) => r.added),
+      scaleGym,
       joined: [...titles].filter(([id]) => id !== templateId).map(([id, title]) => ({ templateId: id, title })),
     });
   }
@@ -202,26 +236,39 @@ export function summarizeExercises(
 }
 
 /**
- * Two gyms' numbers can be compared only through effective load, and only when the user has
- * calibrated a factor for this exercise at both gyms. Same gym is always comparable.
+ * Free weights compare as logged. Machines compare only through effective load, and only when there is
+ * a load factor for this exercise at both gyms. Same gym is always comparable.
  */
-export function comparable(a: GymExerciseRecords, b: GymExerciseRecords): 'same' | 'effective' | 'no' {
+export function comparable(a: GymExerciseRecords, b: GymExerciseRecords, anywhere = false): 'same' | 'logged' | 'effective' | 'no' {
   if (a.gymKey === b.gymKey) return 'same';
+  if (anywhere) return 'logged';
   if (a.gymKey === NO_GYM_KEY || b.gymKey === NO_GYM_KEY) return 'no';
   if (a.equipment.calibrated && b.equipment.calibrated) return 'effective';
   return 'no';
 }
 
-/** Best e1RM per session (one point per workout), for the history chart. */
-export function sessionSeries(rows: SetRow[], templateId: string): Array<{ date: string; workoutId: string; gymKey: string; e1rm: number; topWeight: number; reps: number }> {
-  const by = new Map<string, { date: string; workoutId: string; gymKey: string; e1rm: number; topWeight: number; reps: number }>();
+export interface SessionPoint {
+  date: string;
+  startTime: string;
+  workoutId: string;
+  gymKey: string;
+  /** Best estimated 1RM. For added weight, which has none, the heaviest set. */
+  e1rm: number;
+  /** The set behind it. */
+  topWeight: number;
+  reps: number;
+}
+
+/** Best set per session (one point per workout), oldest first, for the disc and the history chart. */
+export function sessionSeries(rows: SetRow[], templateId: string): SessionPoint[] {
+  const by = new Map<string, SessionPoint>();
   for (const r of rows) {
     if (r.templateId !== templateId) continue;
-    const e = estimate1RM(r.weightKg, r.reps) ?? 0;
+    const e = r.added ? r.weightKg : (estimate1RM(r.weightKg, r.reps) ?? 0);
     const cur = by.get(r.workoutId);
-    if (!cur || e > cur.e1rm) by.set(r.workoutId, { date: r.date, workoutId: r.workoutId, gymKey: r.gymKey, e1rm: e, topWeight: r.weightKg, reps: r.reps });
+    if (!cur || e > cur.e1rm) by.set(r.workoutId, { date: r.date, startTime: r.startTime, workoutId: r.workoutId, gymKey: r.gymKey, e1rm: e, topWeight: r.weightKg, reps: r.reps });
   }
-  return [...by.values()].sort((a, b) => a.date.localeCompare(b.date));
+  return [...by.values()].sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 
 export interface NewRecord {
@@ -234,9 +281,14 @@ export interface NewRecord {
   before: number;
   /** Best of the same kind anywhere before this workout, when a single record for all gyms would hide this one. */
   hiddenBy: number | null;
+  /** A free-weight record: it counts at every gym. */
+  anywhere: boolean;
 }
 
-/** Records one workout set at its own gym. The first session of an exercise at a gym is a start, not a record. */
+/**
+ * Records one workout set: at its own gym for machines, anywhere for free weights.
+ * The first session of an exercise there is a start, not a record.
+ */
 export function recordsIn(rows: SetRow[], workoutId: string): { records: NewRecord[]; firsts: string[] } {
   const records: NewRecord[] = [];
   const firsts: string[] = [];
@@ -244,7 +296,8 @@ export function recordsIn(rows: SetRow[], workoutId: string): { records: NewReco
   for (const templateId of new Set(mine.map((r) => r.templateId))) {
     const now = mine.filter((r) => r.templateId === templateId);
     const earlier = rows.filter((r) => r.templateId === templateId && r.startTime < now[0].startTime);
-    const here = earlier.filter((r) => r.gymKey === now[0].gymKey);
+    const anywhere = now[0].anywhere;
+    const here = anywhere ? earlier : earlier.filter((r) => r.gymKey === now[0].gymKey);
     if (here.length === 0) {
       firsts.push(templateId);
       continue;
@@ -264,6 +317,7 @@ export function recordsIn(rows: SetRow[], workoutId: string): { records: NewReco
       value: hit.value,
       before: b[k]!.value,
       hiddenBy: all[k]!.value > hit.value + EPS ? all[k]!.value : null,
+      anywhere,
     });
   }
   return { records, firsts };

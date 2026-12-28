@@ -5,29 +5,25 @@ import { GymTag, Load } from './parts';
 import { Setup } from './Setup';
 import { Latest } from './Latest';
 import { Disc, fieldBackground } from './Disc';
-import { NO_GYM_KEY, sessionSeries, type ExerciseSummary, type SetRow } from '../lib/records';
+import { sessionSeries, type ExerciseSummary, type SetRow } from '../lib/records';
 import { byAge, discParts } from '../lib/disc';
 import { fieldVars } from '../lib/color';
 import { day, weight } from '../lib/format';
 import { E1RM_FORMULA_LABEL } from '../lib/e1rm';
 
-/** How far apart the best weights are across gyms: 0 = one gym, close to 1 = very different machines. */
+/** How far apart the best weights of a machine exercise are across gyms: 0 = one gym, close to 1 = very different machines. */
 function spread(s: ExerciseSummary): number {
+  if (s.anywhere) return 0;
   const v = s.byGym.map((g) => g.raw.bestWeight?.value ?? 0).filter(Boolean);
   return v.length > 1 ? 1 - Math.min(...v) / Math.max(...v) : 0;
 }
 
 export function Records() {
-  const { summaries, config, gym, workouts, rows, duplicates } = useApp();
+  const { summaries, config, gym, home, workouts, rows, duplicates, suggestions, assisted } = useApp();
   const [q, setQ] = useState('');
   const [onlyMixed, setOnlyMixed] = useState(false);
-  const currentGym = useMemo(() => {
-    const latest = summaries.flatMap((s) => s.byGym).sort((a, b) => (b.lastDate ?? '').localeCompare(a.lastDate ?? ''))[0];
-    return latest?.gymKey ?? null;
-  }, [summaries]);
-
-  const filtered = summaries.filter((s) => (!q || s.title.toLowerCase().includes(q.toLowerCase())) && (!onlyMixed || s.byGym.length > 1));
   const mixedCount = summaries.filter((s) => s.byGym.length > 1).length;
+  const filtered = summaries.filter((s) => (!q || s.title.toLowerCase().includes(q.toLowerCase())) && (!onlyMixed || mixedCount === 0 || s.byGym.length > 1));
   // The record that a change of gym distorts most hangs first, and larger.
   const lead = q ? undefined : filtered.reduce<ExerciseSummary | undefined>((a, s) => (spread(s) > (a ? spread(a) : 0) ? s : a), undefined);
   const list = lead ? [lead, ...filtered.filter((s) => s !== lead)] : filtered;
@@ -39,8 +35,8 @@ export function Records() {
       <div className="page-head">
         <h1>Records by gym</h1>
         <p>
-          {workouts.length} workouts, {summaries.length} weighted exercises. Each disc is an exercise, each colour a gym, each groove a session. The
-          larger the disc, the heavier your best weight there.
+          Each disc is an exercise, each colour a gym, each groove a session. The larger the disc, the heavier your best weight there. {workouts.length}{' '}
+          workouts, {summaries.length} exercises.
         </p>
       </div>
       <div className="filters">
@@ -48,10 +44,17 @@ export function Records() {
           <span className="sr-only">Search exercises</span>
           <input type="search" placeholder="Search exercises" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <label className="check">
-          <input type="checkbox" checked={onlyMixed} onChange={(e) => setOnlyMixed(e.target.checked)} /> Only exercises done at more than one gym ({mixedCount})
-        </label>
+        {mixedCount > 0 && (
+          <label className="check">
+            <input type="checkbox" checked={onlyMixed} onChange={(e) => setOnlyMixed(e.target.checked)} /> Only exercises done at more than one gym ({mixedCount})
+          </label>
+        )}
       </div>
+      {config.gyms.length > 0 && suggestions.length > 0 && (
+        <p className="callout">
+          Did you also change gyms around {day(suggestions[0].date)}? {suggestions[0].exercises.length} machine exercises changed at once. <a href={href('gyms')}>Answer in Gyms</a>
+        </p>
+      )}
       {duplicates.length > 0 && (
         <p className="callout">
           {duplicates.length === 1 ? 'One exercise looks' : `${duplicates.length} exercises look`} like a copy made for another gym:{' '}
@@ -69,12 +72,13 @@ export function Records() {
       ) : (
         <ul className="wall">
           {list.map((s) => (
-            <Poster key={s.templateId} s={s} rows={rows} currentGym={currentGym} unit={config.unit} gym={gym} lead={s === lead} />
+            <Poster key={s.templateId} s={s} rows={rows} currentGym={home} unit={config.unit} gym={gym} lead={s === lead} />
           ))}
         </ul>
       )}
       <p className="muted small">
         Estimated 1RM uses {E1RM_FORMULA_LABEL}. {config.includeWarmups ? 'Warm-up sets included.' : 'Warm-up sets excluded.'}
+        {assisted > 0 && ` ${assisted} assisted ${assisted === 1 ? 'exercise is' : 'exercises are'} not shown: there, more weight makes it easier.`}
       </p>
     </div>
   );
@@ -92,7 +96,7 @@ interface PosterProps {
 function Poster({ s, rows, currentGym, unit, gym, lead }: PosterProps) {
   const overallGym = s.overallGymKey.bestWeight;
   const here = s.byGym.find((g) => g.gymKey === currentGym);
-  const stale = s.byGym.length > 1 && overallGym && here && overallGym !== currentGym && currentGym !== NO_GYM_KEY;
+  const stale = !s.anywhere && s.byGym.length > 1 && overallGym && here && overallGym !== currentGym;
   const gyms = byAge(s.byGym);
   const series = useMemo(() => sessionSeries(rows, s.templateId), [rows, s.templateId]);
   const parts = useMemo(() => discParts(byAge(s.byGym), series, gym), [s, series, gym]);
@@ -119,6 +123,9 @@ function Poster({ s, rows, currentGym, unit, gym, lead }: PosterProps) {
             One record for all gyms would say {weight(s.overall.bestWeight.value, unit)}. At {gym(currentGym!).name}, the one to beat is{' '}
             {weight(here.raw.bestWeight.value, unit)}.
           </p>
+        )}
+        {s.anywhere && s.byGym.length > 1 && s.overall.bestWeight && (
+          <p className="verdict">{s.added ? 'Added weight' : 'Free weight'}: it weighs the same at every gym, so {weight(s.overall.bestWeight.value, unit)} is the one to beat anywhere.</p>
         )}
         <dl className="caption">
           {gyms.map((g) => (

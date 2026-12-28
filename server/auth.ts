@@ -136,7 +136,7 @@ async function tokenRequest(env: AuthEnv, params: Record<string, string>, fetchI
 
 function accessCookieValue(t: TokenResponse): string {
   const expiresAt = Date.now() + (t.expires_in ?? 3600) * 1000;
-  return b64urlEncode(JSON.stringify({ t: t.access_token, e: expiresAt, u: t.username ?? null }));
+  return b64urlEncode(JSON.stringify({ t: t.access_token, e: expiresAt, u: t.username ?? null, i: t.user_id ?? null }));
 }
 
 /** Reject cross-site POSTs (belt and braces on top of SameSite=Lax). */
@@ -194,9 +194,9 @@ export async function handleAuth(req: Request, env: AuthEnv, fetchImpl: FetchLik
     // 1) Fresh access token handed over from the callback (one-time).
     if (cookies[ACCESS_COOKIE]) {
       try {
-        const v = JSON.parse(b64urlDecode(cookies[ACCESS_COOKIE])) as { t: string; e: number; u: string | null };
+        const v = JSON.parse(b64urlDecode(cookies[ACCESS_COOKIE])) as { t: string; e: number; u: string | null; i?: string | null };
         if (v.t && v.e > Date.now() + 30_000) {
-          return json(200, { access_token: v.t, expires_at: v.e, username: v.u }, [clearCookie(ACCESS_COOKIE, secure)]);
+          return json(200, { access_token: v.t, expires_at: v.e, username: v.u, user_id: v.i ?? null }, [clearCookie(ACCESS_COOKIE, secure)]);
         }
       } catch {
         /* fall through to refresh */
@@ -217,7 +217,7 @@ export async function handleAuth(req: Request, env: AuthEnv, fetchImpl: FetchLik
     const set = [clearCookie(ACCESS_COOKIE, secure)];
     if (tok.refresh_token) set.push(cookie(REFRESH_COOKIE, tok.refresh_token, REFRESH_MAX_AGE, secure));
     const expiresAt = Date.now() + (tok.expires_in ?? 3600) * 1000;
-    return json(200, { access_token: tok.access_token, expires_at: expiresAt, username: null }, set);
+    return json(200, { access_token: tok.access_token, expires_at: expiresAt, username: null, user_id: tok.user_id ?? null }, set);
   }
 
   if (action === 'logout' && req.method === 'POST') {

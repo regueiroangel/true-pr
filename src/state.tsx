@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { clearAll, clearCache, loadCache, loadConfig, purgeHevyData, saveCache, saveConfig, type CacheMeta, type DataSource } from './lib/storage';
+import { clearAll, loadCache, loadConfig, onConfigChange, purgeHevyData, saveCache, saveConfig, type CacheMeta, type DataSource } from './lib/storage';
 import { flattenSets, recordsIn, summarizeExercises, type ExerciseSummary, type SetRow } from './lib/records';
-import { suggestEquipmentChanges, suggestMerges, type ChangeSuggestion, type MergeSuggestion } from './lib/insights';
-import { assignWorkout } from './lib/assign';
+import { openSuggestions, suggestEquipmentChanges, suggestMerges, type ChangeSuggestion, type MergeSuggestion } from './lib/insights';
+import { assignWorkout, localDate } from './lib/assign';
+import { currentGym } from './lib/setup';
+import { loadKind } from './lib/load';
 import { syncFromHevy, transportFor } from './lib/sync';
-import { getAccessToken, logout, sessionUsername } from './lib/auth';
+import { getAccessToken, logout, sessionUserId, sessionUsername } from './lib/auth';
 import { purgeIfRevoked } from './lib/connection';
 import { HevyError, type Progress } from './lib/hevy';
 import { demoWorkouts, DEMO_TEMPLATES } from './lib/demo';
@@ -24,7 +26,12 @@ interface AppState {
   meta: CacheMeta | null;
   rows: SetRow[];
   summaries: ExerciseSummary[];
+  /** Possible moves still to answer, the clearest first. */
   suggestions: ChangeSuggestion[];
+  /** Where new workouts go: the gym you train at now. */
+  home: string | null;
+  /** Exercises left out because their weight helps. */
+  assisted: number;
   duplicates: MergeSuggestion[];
   sync: SyncStatus;
   notice: string | null;
@@ -47,15 +54,15 @@ export function useApp(): AppState {
 const CHECK_EVERY_MS = 2 * 60_000;
 
 /** "1 new workout: Push at Iron House, 2 records there." */
-function arrived(added: HevyWorkout[], all: HevyWorkout[], config: Config): string {
+function arrived(added: HevyWorkout[], all: HevyWorkout[], config: Config, templates: HevyExerciseTemplate[]): string {
   if (added.length > 1) {
     const missing = added.filter((w) => assignWorkout(w, config).gymId == null).length;
     return `${added.length} new workouts from Hevy.${missing > 0 && config.gyms.length > 0 ? ` ${missing} have no gym yet.` : ''}`;
   }
   const [w] = added;
   const gym = config.gyms.find((g) => g.id === assignWorkout(w, config).gymId);
-  const n = recordsIn(flattenSets(all, config), w.id).records.length;
-  return `New from Hevy: ${w.title}${gym ? ` at ${gym.name}` : ''}.${n > 0 ? ` ${n} ${n === 1 ? 'record' : 'records'}${gym ? ' there' : ''}.` : ''}`;
+  const n = recordsIn(flattenSets(all, config, undefined, Object.fromEntries(templates.map((t) => [t.id, t]))), w.id).records.length;
+  return `New from Hevy: ${w.title}${gym ? ` at ${gym.name}` : ''}.${n > 0 ? ` ${n} ${n === 1 ? 'record' : 'records'}.` : ''}`;
 }
 
 const NO_GYM: Gym = { id: NO_GYM_KEY, name: 'No gym set', color: NO_GYM_COLOR };
@@ -92,6 +99,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .finally(() => setReady(true));
   }, []);
 
+  useEffect(() => onConfigChange(setConfigState), []);
+
   const setConfig = useCallback((fn: (c: Config) => Config) => {
     setConfigState((prev) => {
       const next = fn(prev);
@@ -101,9 +110,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const templates = useMemo(() => Object.fromEntries(templateList.map((t) => [t.id, t])), [templateList]);
-  const rows = useMemo(() => flattenSets(workouts, config), [workouts, config]);
-  const summaries = useMemo(() => summarizeExercises(rows, config, templates), [rows, config, templates]);
-  const suggestions = useMemo(() => suggestEquipmentChanges(rows), [rows]);
+  const rows = useMemo(() => flattenSets(workouts, config, undefined, templates), [workouts, config, templates]);
+  const home = useMemo(() => {
+    const byDate = currentGym(config, localDate(new Date().toISOString()));
+    return byDate?.id ?? workouts.map((w) => assignWorkout(w, config).gymId).find((g) => g != null) ?? config.gyms[0]?.id ?? null;
+  }, [workouts, config]);
+  const summaries = useMemo(() => summarizeExercises(rows, config, templates, home), [rows, config, templates, home]);
+  const suggestions = useMemo(() => openSuggestions(suggestEquipmentChanges(rows), config), [rows, config]);
+  const assisted = useMemo(() => {
+    const ids = new Set<string>();
+    for (const w of workouts) for (const e of w.exercises ?? []) if (loadKind(templates[e.exercise_template_id], e.title) === 'assisted') ids.add(e.exercise_template_id);
+    return ids.size;
+  }, [workouts, templates]);
   const duplicates = useMemo(() => suggestMerges(summaries, templates, config), [summaries, templates, config]);
 
   const runSync = useCallback(
@@ -116,11 +134,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Signed in as someone else: never mix two accounts.
         const token = source === 'hevy' ? await getAccessToken() : null;
         if (source === 'hevy' && token === null) throw new HevyError(401, 'Your Hevy session ended. Connect again.');
-        const other = source === 'hevy' && meta?.username != null && sessionUsername() != null && sessionUsername() !== meta.username;
+        const differs = (a: string | null | undefined, b: string | null) => a != null && b != null && a !== b;
+        const other = source === 'hevy' && (differs(meta?.userId, sessionUserId()) || differs(meta?.username, sessionUsername()));
         const prev = opts.full || other || meta?.source !== source ? { workouts: [], templates: [], meta: null } : { workouts, templates: templateList, meta };
         const res = await syncFromHevy(transportFor(source), source, prev, (p) => !opts.quiet && setSync({ kind: 'syncing', progress: p }));
-        const username = sessionUsername() ?? res.meta.username;
-        const m = { ...res.meta, username };
+        const m: CacheMeta = { ...res.meta, username: sessionUsername() ?? res.meta.username, userId: sessionUserId() ?? prev.meta?.userId ?? null };
         await saveCache(res.workouts, res.templates, m);
         // The sample gyms do not follow the user into their own account.
         if (meta?.source === 'demo' && meta.sampleSetup) setConfig((c) => ({ ...emptyConfig(), unit: c.unit, includeWarmups: c.includeWarmups }));
@@ -130,7 +148,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSync({ kind: 'idle' });
         const known = new Set(prev.workouts.map((w) => w.id));
         const added = res.workouts.filter((w) => !known.has(w.id));
-        if (res.mode === 'incremental' && added.length > 0) setNotice(arrived(added, res.workouts, config));
+        if (res.mode === 'incremental' && added.length > 0) setNotice(arrived(added, res.workouts, config, res.templates));
         else if (!opts.quiet)
           setNotice(
             res.mode === 'full'
@@ -190,8 +208,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const gym = useCallback((key: string) => config.gyms.find((g) => g.id === key) ?? NO_GYM, [config.gyms]);
 
-  const value: AppState = { ready, config, setConfig, workouts, templates, meta, rows, summaries, suggestions, duplicates, sync, notice, setNotice, runSync, loadDemo, disconnect, gym };
+  const value: AppState = { ready, config, setConfig, workouts, templates, meta, rows, summaries, suggestions, duplicates, home, assisted, sync, notice, setNotice, runSync, loadDemo, disconnect, gym };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
-
-export { clearCache };

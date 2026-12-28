@@ -66,9 +66,9 @@ export function Settings() {
 
       <section className="settings-block">
         <h2>Units and sets</h2>
-        <div className="seg" role="radiogroup" aria-label="Weight unit">
+        <div className="seg" role="group" aria-label="Weight unit">
           {(['kg', 'lbs'] as const).map((u) => (
-            <button key={u} role="radio" aria-checked={config.unit === u} className={config.unit === u ? 'on' : ''} onClick={() => setConfig((c) => ({ ...c, unit: u }))}>
+            <button key={u} aria-pressed={config.unit === u} className={config.unit === u ? 'on' : ''} onClick={() => setConfig((c) => ({ ...c, unit: u }))}>
               {u}
             </button>
           ))}

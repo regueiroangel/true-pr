@@ -16,7 +16,8 @@ const ROWS: Array<[Kind, string, 'weight' | 'e1rm' | 'volume']> = [
 
 export function Compare() {
   const { summaries, config, gym, rows } = useApp();
-  const multi = summaries.filter((s) => s.byGym.length > 1);
+  // Machines first: that is where the comparison is not obvious.
+  const multi = summaries.filter((s) => s.byGym.length > 1).sort((x, y) => Number(x.anywhere) - Number(y.anywhere));
   const pool = multi.length ? multi : summaries;
   const [tid, setTid] = useState(pool[0]?.templateId ?? '');
   const s = summaries.find((x) => x.templateId === tid) ?? pool[0];
@@ -30,7 +31,7 @@ export function Compare() {
 
   if (!s) return <div className="page"><p className="empty">Nothing to compare yet.</p></div>;
 
-  const cmp = a && b ? comparable(a, b) : 'no';
+  const cmp = a && b ? comparable(a, b, s?.anywhere) : 'no';
   const mode = cmp === 'effective' ? 'effective' : 'raw';
   const pair = a && b && a !== b ? [a, b] : null;
 
@@ -38,7 +39,7 @@ export function Compare() {
     <div className="page">
       <div className="page-head">
         <h1>Compare two gyms</h1>
-        <p>Same exercise, two gyms, side by side. Logged numbers from different machines are not comparable unless you describe both machines.</p>
+        <p>Same exercise, two gyms, side by side. A barbell weighs the same everywhere; machines do not.</p>
       </div>
       <div className="compare-pick">
         <label>
@@ -70,29 +71,29 @@ export function Compare() {
       </div>
       {keys.length < 2 && (
         <p className="callout">
-          {s.title} has only been done at {gym(keys[0]).name}. <a href={href('assign')}>Assign workouts to gyms</a> to compare.
+          {s.title} has only been done at {gym(keys[0]).name}. <a href={href('gyms')}>Assign workouts to gyms</a> to compare.
         </p>
       )}
       {a && b && (
         <>
-          <Verdict cmp={cmp} a={a} b={b} />
+          <Verdict cmp={cmp} a={a} b={b} added={s.added} scale={s.scaleGym ? gym(s.scaleGym).name : ''} />
           {pair && <Stage gyms={pair} parts={discParts(pair, series, gym, mode)} mode={mode} compact />}
           <div className="compare-grid" role="table" aria-label={`${s.title}: ${gym(a.gymKey).name} compared with ${gym(b.gymKey).name}`}>
             <div className="cg-row cg-head" role="row">
-              <span role="columnheader" />
+              <span role="columnheader"><span className="sr-only">Measure</span></span>
               <span role="columnheader"><GymTag name={gym(a.gymKey).name} color={gym(a.gymKey).color} gymKey={a.gymKey} /></span>
               <span role="columnheader"><GymTag name={gym(b.gymKey).name} color={gym(b.gymKey).color} gymKey={b.gymKey} /></span>
               <span role="columnheader">B compared with A</span>
             </div>
             <Row label="Machine" a={a.equipment.machine ?? 'not described'} b={b.equipment.machine ?? 'not described'} />
             <Row label="Load factor" a={a.equipment.calibrated ? num(a.equipment.factor, 3) : '1.0 (default)'} b={b.equipment.calibrated ? num(b.equipment.factor, 3) : '1.0 (default)'} />
-            <Row label="Sessions" a={`${a.sessionCount}, ${day(a.firstDate)} to ${day(a.lastDate)}`} b={`${b.sessionCount}, ${day(b.firstDate)} to ${day(b.lastDate)}`} />
-            {ROWS.map(([k, label, kind]) => (
-              <RecRow key={k} label={`${label}, logged`} k={k} kind={kind} ra={a.raw} rb={b.raw} unit={config.unit} showDiff={cmp === 'same'} />
+            <Row label="Sessions" a={sessions(a)} b={sessions(b)} />
+            {ROWS.filter(([k]) => !(s.added && k === 'bestE1rm')).map(([k, label, kind]) => (
+              <RecRow key={k} label={`${label}, logged`} k={k} kind={kind} ra={a.raw} rb={b.raw} unit={config.unit} showDiff={cmp === 'same' || cmp === 'logged'} />
             ))}
             {cmp === 'effective' &&
               ROWS.map(([k, label, kind]) => (
-                <RecRow key={`e-${k}`} label={`${label}, effective`} k={k} kind={kind} ra={a.effective} rb={b.effective} unit={config.unit} showDiff effective />
+                <RecRow key={`e-${k}`} label={`${label}, as if at ${gym(s.scaleGym ?? 'none').name}`} k={k} kind={kind} ra={a.effective} rb={b.effective} unit={config.unit} showDiff effective />
               ))}
           </div>
         </>
@@ -101,7 +102,7 @@ export function Compare() {
   );
 }
 
-function Verdict({ cmp, a, b }: { cmp: 'same' | 'effective' | 'no'; a: GymExerciseRecords; b: GymExerciseRecords }) {
+function Verdict({ cmp, a, b, added, scale }: { cmp: ReturnType<typeof comparable>; a: GymExerciseRecords; b: GymExerciseRecords; added: boolean; scale: string }) {
   const { gym } = useApp();
   if (cmp === 'same') return (
       <div className="verdict-big">
@@ -109,11 +110,20 @@ function Verdict({ cmp, a, b }: { cmp: 'same' | 'effective' | 'no'; a: GymExerci
         <p>Pick two different gyms to compare.</p>
       </div>
     );
+  if (cmp === 'logged')
+    return (
+      <div className="verdict-big">
+        <h2>Comparable as logged</h2>
+        <p>{added ? 'Added weight' : 'A free weight'} is the same at every gym. The last column is a real difference.</p>
+      </div>
+    );
   if (cmp === 'effective')
     return (
       <div className="verdict-big">
         <h2>Comparable, as an estimate</h2>
-        <p>Both machines are described, so the disc and the last rows use effective load. They depend on the load factors you entered.</p>
+        <p>
+          The disc and the last rows show both gyms as if at {scale}. They depend on the load factors on the <a href={href('exercise', a.templateId)}>exercise page</a>.
+        </p>
       </div>
     );
   const missing = [a, b].filter((g) => !g.equipment.calibrated).map((g) => gym(g.gymKey).name);
@@ -121,12 +131,14 @@ function Verdict({ cmp, a, b }: { cmp: 'same' | 'effective' | 'no'; a: GymExerci
     <div className="verdict-big">
       <h2>Not comparable</h2>
       <p>
-      Logged weights at {gym(a.gymKey).name} and {gym(b.gymKey).name} come from different equipment. Describe the machine at{' '}
-      {missing.join(' and ')} (on the <a href={href('exercise', a.templateId)}>exercise page</a>) to compare effective load.
+      Logged weights at {gym(a.gymKey).name} and {gym(b.gymKey).name} come from different equipment. To compare {missing.join(' and ')}, open the{' '}
+      <a href={href('exercise', a.templateId)}>exercise page</a>: True PR can estimate the difference from your sessions around the move.
       </p>
     </div>
   );
 }
+
+const sessions = (g: GymExerciseRecords) => `${g.sessionCount}, ${day(g.firstDate)}${g.lastDate === g.firstDate ? '' : ` to ${day(g.lastDate)}`}`;
 
 function Row({ label, a, b }: { label: string; a: string; b: string }) {
   return (

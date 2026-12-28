@@ -7,6 +7,7 @@ let accessToken: string | null = null;
 let expiresAt = 0;
 let inflight: Promise<string | null> | null = null;
 let lastUsername: string | null = null;
+let lastUserId: string | null = null;
 
 export function connectUrl(): string {
   return '/api/auth/start';
@@ -25,10 +26,11 @@ async function requestSession(): Promise<string | null> {
     return null;
   }
   if (!res.ok) throw new Error(`Could not reach the sign-in service (HTTP ${res.status}).`);
-  const body = (await res.json()) as { access_token: string; expires_at: number; username: string | null };
+  const body = (await res.json()) as { access_token: string; expires_at: number; username: string | null; user_id?: string | null };
   accessToken = body.access_token;
   expiresAt = body.expires_at;
   if (body.username) lastUsername = body.username;
+  if (body.user_id) lastUserId = body.user_id;
   return accessToken;
 }
 
@@ -41,6 +43,11 @@ export async function getAccessToken(force = false): Promise<string | null> {
 
 export function sessionUsername(): string | null {
   return lastUsername;
+}
+
+/** Hevy account of the current session, when Hevy says it. */
+export function sessionUserId(): string | null {
+  return lastUserId;
 }
 
 export async function logout(): Promise<void> {

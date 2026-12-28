@@ -7,6 +7,7 @@ import { assignWorkout, localDate, reason } from '../lib/assign';
 import { fieldVars } from '../lib/color';
 import { day, weight } from '../lib/format';
 import { recordsIn } from '../lib/records';
+import { ShareButton } from './Share';
 
 /** What the last workout changed, at the gym where it happened. */
 export function Latest() {
@@ -36,9 +37,12 @@ export function Latest() {
               <a href={href('exercise', r.templateId)}>{title(r.templateId)}</a>
               <Load value={r.value} of={r.value} unit={unit} />
               <p>
-                {r.kind === 'weight' ? `Best weight here, for ${r.reps} reps. It was ${weight(r.before, unit)}.` : `Best estimated 1RM here, from ${weight(r.weightKg, unit)} × ${r.reps}. It was ${weight(r.before, unit)}.`}
+                {r.kind === 'weight'
+                  ? `Best weight ${r.anywhere ? 'at any gym' : 'here'}, for ${r.reps} reps. It was ${weight(r.before, unit)}.`
+                  : `Best estimated 1RM ${r.anywhere ? 'at any gym' : 'here'}, from ${weight(r.weightKg, unit)} × ${r.reps}. It was ${weight(r.before, unit)}.`}
                 {r.hiddenBy != null && ` One record for all gyms would still say ${weight(r.hiddenBy, unit)}.`}
               </p>
+              <ShareFor id={r.templateId} />
             </li>
           ))}
         </ul>
@@ -47,4 +51,9 @@ export function Latest() {
       )}
     </section>
   );
+}
+
+function ShareFor({ id }: { id: string }) {
+  const s = useApp().summaries.find((x) => x.templateId === id);
+  return s ? <ShareButton s={s} className="btn btn-small btn-ink" /> : null;
 }
