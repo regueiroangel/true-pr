@@ -2,45 +2,41 @@
 
 Los comandos se escriben en una terminal, dentro de la carpeta del proyecto.
 
-## 1. Crear la app en Hevy
+## 1. Comprobar la app en Hevy
 
-1. Entra en https://developers.hevy.com/apps y crea una app.
-2. Marca solo `read-workout` y `read-exercise`.
-3. En "Redirect URIs" pon estas dos:
-   - `https://truepr.regueiroangel.tech/api/auth/callback`
-   - `http://localhost:5173/api/auth/callback`
-4. Guarda el **Client ID** y el **Client secret**. El secret solo se muestra una vez.
+En https://developers.hevy.com/apps, tu app debe tener:
 
-## 2. Publicar la web
+- scopes: solo `read-workout` y `read-exercise`;
+- estas dos "Redirect URIs", escritas exactamente así:
+  - `https://truepr.regueiroangel.tech/api/auth/callback`
+  - `http://localhost:5173/api/auth/callback`
+
+El Client ID y el Client secret ya están en `.env`, y Hevy los acepta (comprobado el 28-dic-2026). Si creas un secret nuevo, cámbialo ahí. No los escribas en otro archivo ni en un chat.
+
+## 2. Publicar
 
 ```sh
-npm install
 npx wrangler login      # abre el navegador; entra en tu cuenta de Cloudflare
-npm run deploy          # sube la web y crea truepr.regueiroangel.tech
+npm run release
 ```
+
+`npm run release` pasa los tests, compila, sube la web junto con las dos claves de `.env`, crea el dominio y comprueba el resultado. Si algo falla antes de subir, no publica nada.
 
 Si falla porque `truepr` ya existe en el DNS de tu dominio, borra ese registro en Cloudflare y repite.
 
-## 3. Poner las claves
+## 3. Comprobar con tu cuenta
 
-```sh
-npx wrangler secret put HEVY_CLIENT_ID        # pega el Client ID y pulsa Enter
-npx wrangler secret put HEVY_CLIENT_SECRET    # pega el secret y pulsa Enter
-```
-
-No las escribas en ningún archivo del proyecto ni en un chat.
-
-## 4. Comprobar
-
-1. Abre https://truepr.regueiroangel.tech.
-2. Pulsa "Connect with Hevy" y acepta.
-3. Deben aparecer tus entrenos.
-4. Abre https://truepr.regueiroangel.tech/#/privacy.
+1. Abre https://truepr.regueiroangel.tech y pulsa "Connect with Hevy".
+2. Acepta. Deben aparecer tus entrenos.
+3. Recarga la página pasada una hora: debe seguir conectada (así se prueba la renovación de la sesión).
 
 En el panel de Cloudflare, deja **Web Analytics desactivado**: la página de privacidad dice que no hay analítica.
 
-## 5. Actualizar después de un cambio
+## 4. Después
 
 ```sh
-npm run deploy
+npm run release    # publicar un cambio
+npm run smoke      # comprobar la web publicada, sin publicar nada
 ```
+
+Para volver a la versión anterior: `npx wrangler rollback`.

@@ -30,6 +30,9 @@ export interface TransportOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/** Waits after a server or network failure: one bad page must not lose a long import. */
+const FAILURE_DELAYS_MS = [1_000, 4_000];
+
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export function createTransport(opts: TransportOptions = {}): Transport {
@@ -40,18 +43,31 @@ export function createTransport(opts: TransportOptions = {}): Transport {
   return async (path: string) => {
     let token = opts.getToken ? await opts.getToken() : null;
     let retried401 = false;
-    for (let attempt = 0; ; attempt++) {
+    let limited = 0;
+    let failed = 0;
+    for (;;) {
       const headers: Record<string, string> = { Accept: 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await doFetch(`${base}${path}`, { headers });
+      let res: Response;
+      try {
+        res = await doFetch(`${base}${path}`, { headers });
+      } catch (e) {
+        if (failed >= FAILURE_DELAYS_MS.length) throw e;
+        await sleep(FAILURE_DELAYS_MS[failed++]);
+        continue;
+      }
       if (res.ok) return res.json();
       if (res.status === 401 && !retried401 && opts.onUnauthorized) {
         retried401 = true;
         token = await opts.onUnauthorized();
         if (token) continue;
       }
-      if (res.status === 429 && attempt < delays.length) {
-        await sleep(delays[attempt]);
+      if (res.status === 429 && limited < delays.length) {
+        await sleep(delays[limited++]);
+        continue;
+      }
+      if (res.status >= 500 && failed < FAILURE_DELAYS_MS.length) {
+        await sleep(FAILURE_DELAYS_MS[failed++]);
         continue;
       }
       throw new HevyError(res.status, describeStatus(res.status, path));

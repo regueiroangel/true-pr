@@ -98,9 +98,25 @@ OWNER
 
 ---
 
+## App review in the Developer Portal
+
+Separate from the form: "Apply for review" on the app's page at https://developers.hevy.com/apps. Hevy allows 5–7 days and answers from developers@hevyapp.com. Publish first, because they test the app.
+
+| Field | Answer |
+|---|---|
+| Your name, your email | OWNER |
+| Describe your application in two short sentences | True PR keeps your personal records per gym and per machine, so a change of gym no longer leaves you with a PR you cannot beat. It only reads your workouts and exercises, and keeps them in your browser. |
+| Link to something that demonstrates your project | https://truepr.regueiroangel.tech |
+| Terms of Service URL (optional) | leave empty |
+| Privacy Policy URL (optional) | https://truepr.regueiroangel.tech/#/privacy |
+| Include my app in Hevy Labs | tick |
+| I am not building a clone of Hevy or a competing product | OWNER reads and ticks |
+
+---
+
 ## Not in the form, but useful
 
-**Repo.** The Labs page asks for one; the form has no field for it. The app links to https://github.com/regueiroangel/true-pr in its footer, so it must be public before the entry is sent.
+**Repo.** The Labs page asks for one; the form has no field for it. The app links to https://github.com/regueiroangel/true-pr in its footer. It is public (checked on 2026-12-28).
 
 **How to test it, for the app review.** Press "Connect with Hevy" and allow access, or "Try with sample data" without an account. Answer the question at the top of Records. Open any exercise. Log a workout in Hevy, come back to the tab, and it is there.
 

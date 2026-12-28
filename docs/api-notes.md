@@ -39,6 +39,10 @@ grant_type=refresh_token&refresh_token=REFRESH_TOKEN&client_id=CLIENT_ID&client_
 
 Same response shape, without `username`/`profile_pic`. Refresh tokens are single-use: True PR rotates the `tp_rt` cookie on every refresh and the browser collapses concurrent refreshes into one request.
 
+### 4. Errors
+
+`400 invalid_grant` on a refresh means access ended: the browser deletes the imported data. `401 invalid_client` means the server's own secret is wrong: the user stays connected and nothing is deleted.
+
 ## Data (browser to `https://api.hevyapp.com`, header `Authorization: Bearer ACCESS_TOKEN`)
 
 CORS allows this directly (`access-control-allow-origin: *`, `Authorization` allowed).
@@ -104,4 +108,5 @@ Used for the equipment category label and for `is_custom`, which marks possible 
 | 401 | Access token expired: refresh once, retry; if refresh fails, ask to connect again |
 | 403 | Missing scope: message names the endpoint |
 | 404 | Past the last page: stop paging |
+| 5xx, no network | Retry after 1 s and 4 s, then show the error |
 | 429 | Rate limit (no `Retry-After`): wait 5 s, 20 s, 60 s, then show "wait a few minutes" |

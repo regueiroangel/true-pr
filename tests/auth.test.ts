@@ -82,6 +82,29 @@ describe('OAuth function', () => {
     expect(cookieVal(r, 'tp_rt')).toBe('');
   });
 
+  it('session: a wrong client secret is our fault, so the user stays connected', async () => {
+    const f = vi.fn(async () => new Response('{"error":"invalid_client","error_description":"Invalid client credentials"}', { status: 401 }));
+    const r = await handleAuth(new Request(`${base}/session`, { method: 'POST', headers: { cookie: 'tp_rt=RT1' } }), env, f);
+    expect(r.status).toBe(502);
+    expect(setCookies(r)).toEqual([]);
+  });
+
+  it('session: Hevy being unreachable or answering nonsense keeps the user connected', async () => {
+    const down = vi.fn(async () => Promise.reject(new Error('network')));
+    const html = vi.fn(async () => new Response('<html>', { status: 200 }));
+    for (const f of [down, html]) {
+      const r = await handleAuth(new Request(`${base}/session`, { method: 'POST', headers: { cookie: 'tp_rt=RT1' } }), env, f);
+      expect(r.status).toBe(502);
+      expect(setCookies(r)).toEqual([]);
+    }
+  });
+
+  it('callback: goes back to the app when Hevy cannot be reached', async () => {
+    const f = vi.fn(async () => Promise.reject(new Error('network')));
+    const r = await handleAuth(new Request(`${base}/callback?code=c&state=s`, { headers: { cookie: 'tp_state=s' } }), env, f);
+    expect(r.headers.get('location')).toBe('/#/?auth_error=exchange_failed');
+  });
+
   it('session: 401 when not connected; 403 for a cross-site POST', async () => {
     expect((await handleAuth(new Request(`${base}/session`, { method: 'POST' }), env)).status).toBe(401);
     const cross = new Request(`${base}/session`, { method: 'POST', headers: { origin: 'https://evil.example', host: 'truepr.example', cookie: 'tp_rt=RT1' } });

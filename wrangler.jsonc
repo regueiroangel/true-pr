@@ -1,5 +1,5 @@
 // Cloudflare Workers: static app from dist/ plus the sign-in handlers in server/.
-// Secrets (HEVY_CLIENT_ID, HEVY_CLIENT_SECRET) are set in the Cloudflare dashboard, never here.
+// Secrets (HEVY_CLIENT_ID, HEVY_CLIENT_SECRET) are uploaded from .env by `npm run release`, never written here.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "true-pr",

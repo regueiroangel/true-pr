@@ -111,21 +111,27 @@ function configured(env: AuthEnv): boolean {
   return Boolean(env.HEVY_CLIENT_ID && env.HEVY_CLIENT_SECRET);
 }
 
-async function tokenRequest(env: AuthEnv, params: Record<string, string>, fetchImpl: FetchLike): Promise<TokenResponse | { error: number }> {
+async function tokenRequest(env: AuthEnv, params: Record<string, string>, fetchImpl: FetchLike): Promise<TokenResponse | { error: number; reason?: string }> {
   const body = new URLSearchParams({
     ...params,
     client_id: env.HEVY_CLIENT_ID ?? '',
     client_secret: env.HEVY_CLIENT_SECRET ?? '',
   });
-  const res = await fetchImpl(TOKEN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-    body: body.toString(),
-  });
-  if (!res.ok) return { error: res.status };
-  const data = (await res.json()) as TokenResponse;
-  if (!data || typeof data.access_token !== 'string') return { error: 502 };
-  return data;
+  let res: Response;
+  try {
+    res = await fetchImpl(TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: body.toString(),
+    });
+  } catch {
+    return { error: 502 };
+  }
+  const data = (await res.json().catch(() => null)) as (Partial<TokenResponse> & { error?: unknown }) | null;
+  // Hevy answers { error: 'invalid_grant' | 'invalid_client', error_description } (checked 2026-12-28).
+  if (!res.ok) return { error: res.status, reason: typeof data?.error === 'string' ? data.error : undefined };
+  if (typeof data?.access_token !== 'string') return { error: 502 };
+  return data as TokenResponse;
 }
 
 function accessCookieValue(t: TokenResponse): string {
@@ -174,7 +180,7 @@ export async function handleAuth(req: Request, env: AuthEnv, fetchImpl: FetchLik
     if (!configured(env)) return redirect('/#/?auth_error=not_configured', [clearState]);
     const tok = await tokenRequest(env, { grant_type: 'authorization_code', code }, fetchImpl);
     if ('error' in tok) {
-      console.warn(`[auth] code exchange failed with HTTP ${tok.error}`);
+      console.warn(`[auth] code exchange failed with HTTP ${tok.error} ${tok.reason ?? ''}`);
       return redirect('/#/?auth_error=exchange_failed', [clearState]);
     }
     const set = [clearState, cookie(ACCESS_COOKIE, accessCookieValue(tok), 300, secure)];
@@ -202,8 +208,10 @@ export async function handleAuth(req: Request, env: AuthEnv, fetchImpl: FetchLik
     if (!configured(env)) return json(500, { error: 'not_configured' });
     const tok = await tokenRequest(env, { grant_type: 'refresh_token', refresh_token: rt }, fetchImpl);
     if ('error' in tok) {
-      console.warn(`[auth] refresh failed with HTTP ${tok.error}`);
-      const gone = tok.error === 400 || tok.error === 401 || tok.error === 403;
+      console.warn(`[auth] refresh failed with HTTP ${tok.error} ${tok.reason ?? ''}`);
+      // invalid_client means this server's own credentials are wrong. The browser deletes imported data
+      // when access is gone, so that must never look like the user leaving.
+      const gone = tok.reason !== 'invalid_client' && (tok.error === 400 || tok.error === 401 || tok.error === 403);
       return json(gone ? 401 : 502, { error: gone ? 'not_connected' : 'refresh_failed' }, gone ? [clearCookie(REFRESH_COOKIE, secure), clearCookie(ACCESS_COOKIE, secure)] : []);
     }
     const set = [clearCookie(ACCESS_COOKIE, secure)];

@@ -102,6 +102,20 @@ describe('createTransport', () => {
     expect(await t('/v1/workouts/count')).toEqual({ workout_count: 1 });
     expect(seen).toEqual(['Bearer old', 'Bearer new']);
   });
+  it('retries a brief server or network failure, so one bad page does not lose an import', async () => {
+    const answers = [() => new Response('', { status: 503 }), () => Promise.reject(new TypeError('Failed to fetch')), () => new Response('{"ok":1}')];
+    const fetchImpl = vi.fn(async () => answers.shift()!());
+    const t = createTransport({ fetchImpl: fetchImpl as typeof fetch, sleep: async () => {} });
+    expect(await t('/v1/workouts')).toEqual({ ok: 1 });
+  });
+
+  it('gives up on a server failure that lasts', async () => {
+    const fetchImpl = vi.fn(async () => new Response('', { status: 500 }));
+    const t = createTransport({ fetchImpl: fetchImpl as typeof fetch, sleep: async () => {} });
+    await expect(t('/v1/workouts')).rejects.toMatchObject({ status: 500 });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
   it('waits and retries on 429, then gives up with a readable error', async () => {
     const sleep = vi.fn(async () => undefined);
     const fetchImpl = vi.fn(async () => new Response('', { status: 429 }));

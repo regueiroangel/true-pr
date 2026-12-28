@@ -82,6 +82,7 @@ Cloudflare Workers, configured in `wrangler.jsonc`. See [`DEPLOY.md`](DEPLOY.md)
 ```sh
 npm test          # unit tests (vitest): e1RM table, effective load, gym assignment, setup, records, duplicates, pagination, OAuth function
 npm run build     # type-check + production build into dist/
+npm run smoke     # checks the published site from outside, without signing in
 ```
 
 Fixtures are synthetic (`tests/fixtures/synthetic.ts`); no real account data is in the repo.

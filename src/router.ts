@@ -6,10 +6,19 @@ export interface Route {
   query: URLSearchParams;
 }
 
+/** A hand-edited address such as #/exercise/% must not break the page. */
+function decode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 function parse(): Route {
   const h = window.location.hash.replace(/^#/, '') || '/';
   const [p, q] = h.split('?');
-  return { path: p.split('/').filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(q ?? '') };
+  return { path: p.split('/').filter(Boolean).map(decode), query: new URLSearchParams(q ?? '') };
 }
 
 let current = parse();
@@ -32,10 +41,12 @@ window.addEventListener('hashchange', () => {
   };
   const changesPage = next.path.join('/') !== current.path.join('/');
   if (!changesPage || !document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return update();
-  document.startViewTransition(() => {
+  const move = document.startViewTransition(() => {
     flushSync(update);
     window.scrollTo(0, 0);
   });
+  // The browser may skip the animation (hidden tab, quick navigation); the page still changes.
+  move.ready.catch(() => undefined);
 });
 
 export function useRoute(): Route {

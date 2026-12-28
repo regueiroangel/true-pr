@@ -129,6 +129,13 @@ Fetched through the Zendesk Help Center API (`/api/v2/help_center/en-us/articles
 - [Article by Hevy's community manager](https://dev.to/danellis_hevy/hevy-labs-eu11000-in-prizes-for-projects-built-with-the-hevy-api-25f): test someone else's account, no workouts, a single workout, other units, several pages and declined access; keep the first version read-only if it only explains past workouts; label estimates.
 - Developer portal: once an app is approved, its page offers a badge for the site or README.
 
+## Checked again on 2026-12-28
+
+- `openapi.json` and the developer portal bundle are unchanged. The Labs form has the same questions.
+- "Apply for review" asks for name, email, a two-sentence description, a demo link, optional terms and privacy URLs, "Include my app in Hevy Labs" and "I am not building a clone of Hevy or a competing product". After applying: "We test every app ourselves, so allow 5–7 days".
+- `POST https://hevy.com/api/token` errors, tested with this app's credentials and made-up codes: `400 {"error":"invalid_grant"}` for an unknown code or refresh token, `401 {"error":"invalid_client"}` for a wrong secret. An unknown code gets the same answer with and without `redirect_uri`.
+- `hevyapp.com/labs/rules` could not be read again (it now asks for a browser check), so the rules above are those of 2026-12-19.
+
 ## Reference projects (read only, not copied)
 
 - [chrisdoc/hevy-mcp](https://github.com/chrisdoc/hevy-mcp): MCP server; uses a personal API key (Hevy Pro) or a hosted OAuth deployment.
