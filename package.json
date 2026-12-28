@@ -1,8 +1,8 @@
 {
   "name": "true-pr",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "True PR: personal records per gym and per machine, for Hevy users.",
+  "description": "Personal records per gym for Hevy users, and which ones you can beat today.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -18,7 +18,8 @@
     "preview:cf": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "release": "node scripts/release.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -27,6 +28,8 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

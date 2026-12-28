@@ -11,3 +11,8 @@ real-data/
 *.local.json
 .wrangler/
 .dev.vars
+test-results/
+playwright-report/
+# the owner's own checklists and form answers
+notes/
+*.tsbuildinfo

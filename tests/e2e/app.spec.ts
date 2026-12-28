@@ -1,0 +1,218 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { connect, history, pretendHevy, reopen, split, workout } from './hevy';
+
+const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('link', { name }).click();
+
+/** Fails the test if the page logs an error or scrolls sideways. */
+test.beforeEach(async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && !/status of (401|503)/.test(m.text()) && errors.push(m.text()));
+  info.annotations.push({ type: 'errors', description: '' });
+  (page as Page & { errors?: string[] }).errors = errors;
+});
+test.afterEach(async ({ page }) => {
+  expect((page as Page & { errors?: string[] }).errors).toEqual([]);
+  if (page.url().startsWith('http')) expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'sideways scroll').toBeLessThanOrEqual(1);
+});
+
+test.describe('without an account', () => {
+  test('sample data: from the welcome page to split records', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Try with sample data' }).click();
+    await expect(page.getByRole('heading', { name: /Did you change gyms around/ })).toBeVisible();
+    await expect(page.getByText(/so it was the machines, not you/)).toBeVisible();
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    await expect(page.getByText(/One record for all gyms would say 32\.5 kg\. At New gym, the one to beat is/)).toBeVisible();
+  });
+  test('says what happened when access is declined', async ({ page }) => {
+    await page.goto('/#/?auth_error=access_denied');
+    await expect(page.getByRole('alert')).toContainText('You declined access');
+  });
+  test('privacy notice, and addresses that do not exist', async ({ page }) => {
+    await page.goto('/#/privacy');
+    await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
+    await page.goto('/#/exercise/%');
+    await expect(page.getByRole('link', { name: 'Connect with Hevy' })).toBeVisible();
+  });
+});
+
+test.describe('connected', () => {
+  test('imports every page, even when one fails once, and only reads', async ({ page, context }) => {
+    const hevy = await pretendHevy(context, { failOnce: new Set([3]) });
+    await connect(page);
+    await expect(page.getByText('Imported 60 workouts')).toBeVisible();
+    expect(hevy.requests.every((r) => r.startsWith('GET '))).toBe(true);
+  });
+
+  test('machines get a record per gym; a barbell has one everywhere', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    const poster = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
+    await expect(poster('T Bar Row')).toContainText('One record for all gyms would say');
+    await expect(poster('Bench Press (Barbell)')).toContainText('it weighs the same at every gym');
+    await expect(page.getByText('1 assisted exercise is not shown')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pull Up (Assisted)' })).toHaveCount(0);
+
+    await nav(page, 'Compare');
+    await expect(page.getByRole('heading', { name: 'Not comparable' })).toBeVisible();
+    await page.getByLabel('Exercise').selectOption({ label: 'Bench Press (Barbell)' });
+    await expect(page.getByRole('heading', { name: 'Comparable as logged' })).toBeVisible();
+  });
+
+  test('estimates how two machines compare and puts the history on one scale', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    await page.goto('/#/exercise/ROW');
+    const scale = page.locator('.scale');
+    await expect(scale).toContainText('is about');
+    await scale.getByLabel(/^Weight/).fill('30');
+    await expect(scale).toContainText(/is about [\d.]+ kg at Basic-Fit/);
+    await scale.getByRole('button', { name: /as if at Basic-Fit/ }).click();
+    await expect(page.getByRole('button', { name: 'As if at Basic-Fit', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('The dashed line is the weight you logged')).toBeVisible();
+    await scale.getByRole('button', { name: 'Forget this estimate' }).click();
+    await expect(page.getByRole('button', { name: 'As if at Basic-Fit', exact: true })).toHaveCount(0);
+  });
+
+  test('Next lists sets that would be records at the gym you choose', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    await nav(page, 'Next');
+    await expect(page.getByRole('heading', { level: 1, name: 'What to beat at Basic-Fit' })).toBeVisible();
+    const row = page.locator('.goals > li').filter({ hasText: 'T Bar Row' });
+    await expect(row.locator('.targets li')).toHaveCount(2);
+    await page.getByLabel('Gym').selectOption({ label: 'Iron House' });
+    await expect(page.getByRole('heading', { level: 1, name: 'What to beat at Iron House' })).toBeVisible();
+  });
+
+  test('a new workout arrives on reopening, at the gym its hashtag says', async ({ page, context }) => {
+    const hevy = await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    const row = workout('x1', '2026-12-20').exercises[0];
+    hevy.events = [workout('x1', '2026-12-20', { title: 'Trip', description: 'away #IronHouse', exercises: [{ ...row, sets: [{ index: 0, type: 'normal', weight_kg: 99, reps: 5 }] }] })];
+    await reopen(page);
+    await expect(page.getByText('New from Hevy: Trip at Iron House. 1 record.')).toBeVisible();
+  });
+
+  test('a choice by hand wins, and Gyms says where new workouts go', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    await page.getByLabel('Gym of the last workout').selectOption({ label: 'Iron House' });
+    await expect(page.getByText('Set by hand')).toBeVisible();
+    await nav(page, 'Gyms');
+    await expect(page.locator('.gymcard').filter({ hasText: 'Basic-Fit' })).toContainText('New ones go here');
+    await page.getByRole('link', { name: /See all 60 workouts/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Every workout and its gym' })).toBeVisible();
+  });
+
+  test('makes a picture to share', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    await page.goto('/#/exercise/ROW');
+    await page.getByRole('button', { name: 'Share' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Show gym names').uncheck();
+    const download = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Save picture' }).click();
+    expect((await download).suggestedFilename()).toBe('true-pr-t-bar-row.png');
+  });
+
+  test('three gyms, in pounds', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    await nav(page, 'Gyms');
+    await page.getByLabel('Gym name').fill('Hotel');
+    await page.getByRole('button', { name: 'Add gym' }).click();
+    await page.goto('/#/records');
+    await page.getByLabel('Gym of the last workout').selectOption({ label: 'Hotel' });
+    await nav(page, 'Settings');
+    await page.getByRole('button', { name: 'lbs' }).click();
+    await page.goto('/#/exercise/ROW');
+    await expect(page.locator('.field')).toHaveCount(3);
+    await expect(page.locator('.field').first()).toContainText('lbs');
+    await page.getByRole('button', { name: 'Share' }).click();
+    await expect(page.getByRole('dialog').getByRole('img')).toHaveAttribute('aria-label', /lbs at Iron House, .* lbs at Basic-Fit, .* lbs at Hotel/);
+  });
+
+  test('every page passes the automatic accessibility checks', async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const check = async () => {
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => `${page.url()} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+    };
+    await check();
+    await pretendHevy(context);
+    await connect(page);
+    await check();
+    await split(page);
+    for (const path of ['records', 'next', 'exercise/ROW', 'compare', 'gyms', 'workouts', 'settings', 'privacy']) {
+      await page.goto(`/#/${path}`);
+      await page.getByRole('heading', { level: 1 }).waitFor();
+      await check();
+    }
+  });
+
+  test('revoked in Hevy: imported data goes, typed gyms stay', async ({ page, context }) => {
+    const hevy = await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    hevy.connected = false;
+    await reopen(page);
+    await expect(page.getByText('Your Hevy connection ended')).toBeVisible();
+    expect(await page.evaluate(() => JSON.parse(localStorage['truepr.config.v1']).gyms.length)).toBe(2);
+  });
+
+  test('no workouts, then one', async ({ page, context }) => {
+    const hevy = await pretendHevy(context, { workouts: [] });
+    await page.goto('/#/sync');
+    await expect(page.getByText('your Hevy account has no workouts yet')).toBeVisible();
+    hevy.workouts = history(1);
+    await reopen(page, '/#/sync');
+    await page.getByLabel('Gym name').fill('Solo');
+    await page.getByRole('button', { name: 'Save gym' }).click();
+    await expect(page.getByText(/^First time here for/)).toBeVisible();
+    await nav(page, 'Next');
+    await expect(page.locator('.targets').first()).toBeVisible();
+  });
+
+  test('disconnect deletes everything', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    page.once('dialog', (d) => d.accept());
+    await nav(page, 'Settings');
+    await page.getByRole('button', { name: 'Disconnect and delete my data' }).click();
+    await expect(page.getByText('Disconnected.')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  });
+});
+
+test.describe('without a connection', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('opens without a connection after the first visit', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Playwright can only cut the connection of a service worker in Chromium');
+    const hevy = await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    await expect.poll(() => page.evaluate(async () => (await (await caches.open('true-pr-1')).keys()).filter((r) => /\.(js|css|woff2)$/.test(r.url)).length)).toBeGreaterThan(2);
+    expect(hevy.requests.length).toBeGreaterThan(0);
+    await context.unrouteAll();
+    await context.setOffline(true);
+    (page as Page & { errors?: string[] }).errors = new Array<string>();
+    await page.goto('about:blank');
+    await page.goto('/#/next');
+    await expect(page.getByRole('heading', { level: 1, name: 'What to beat at Basic-Fit' })).toBeVisible();
+    await expect(page.locator('.targets').first()).toBeVisible();
+    (page as Page & { errors?: string[] }).errors = [];
+  });
+});
