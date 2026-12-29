@@ -5,8 +5,7 @@ import { GymTag, Rec } from './parts';
 import { Stage } from './Exercise';
 import { DifferenceIndex } from './DifferenceIndex';
 import { discParts } from '../lib/disc';
-import { compareGyms, difference, index } from '../lib/difference';
-import type { Difference } from '../lib/machine';
+import { compareGyms, index, roughDifference, type RoughDifference } from '../lib/difference';
 import { comparable, sessionSeries, type ExerciseSummary, type GymExerciseRecords, type RecordSet } from '../lib/records';
 import { day, num, pct } from '../lib/format';
 
@@ -59,7 +58,7 @@ export function Compare() {
   const mode = cmp === 'effective' ? 'effective' : 'raw';
   const pair = a && b && a !== b ? [a, b] : null;
   // Different machines: what B is worth next to A once the machines are allowed for.
-  const estimate = pair && cmp === 'no' ? difference(series, aKey, bKey) : null;
+  const estimate = pair && cmp === 'no' ? roughDifference(series, aKey, bKey) : null;
   const described = a?.equipment.machine || b?.equipment.machine;
 
   return (
@@ -149,7 +148,7 @@ export function Compare() {
   );
 }
 
-function Verdict({ cmp, a, b, added, scale, estimate }: { cmp: ReturnType<typeof comparable>; a: GymExerciseRecords; b: GymExerciseRecords; added: boolean; scale: string; estimate: Difference | null }) {
+function Verdict({ cmp, a, b, added, scale, estimate }: { cmp: ReturnType<typeof comparable>; a: GymExerciseRecords; b: GymExerciseRecords; added: boolean; scale: string; estimate: RoughDifference | null }) {
   const { gym, config } = useApp();
   if (cmp === 'same') return (
       <div className="verdict-big">
@@ -177,10 +176,15 @@ function Verdict({ cmp, a, b, added, scale, estimate }: { cmp: ReturnType<typeof
   if (estimate)
     return (
       <div className="verdict-big">
-        <h3>Different machines, so an estimate</h3>
+        <h3>Different machines, so {estimate.via ? 'a rough estimate' : 'an estimate'}</h3>
         <p>
-          100 {config.unit} at {A} take the same effort as about {index(estimate.ratio)} {config.unit} at {B} (95% interval {index(estimate.low)} to {index(estimate.high)}). The last column allows for
-          that: what is left is roughly your own progress. To see every session that way, open the <a href={href('exercise', a.templateId)}>exercise page</a>.
+          100 {config.unit} at {A} take the same effort as about {index(estimate.ratio)} {config.unit} at {B} (95% interval {index(estimate.low)} to {index(estimate.high)}){estimate.via && `, worked out through ${gym(estimate.via).name}, where you trained in between`}. The last column allows for
+          that: what is left is roughly your own progress.{' '}
+          {!estimate.via && (
+            <>
+              To see every session that way, open the <a href={href('exercise', a.templateId)}>exercise page</a>.
+            </>
+          )}
         </p>
       </div>
     );

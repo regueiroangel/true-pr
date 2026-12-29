@@ -31,7 +31,13 @@ Estimation is restricted maximum likelihood, by generalised least squares. The r
 
 Two mild assumptions fill the gap when there are few sessions: progress of 0 ± 0.15% a day, and 3% of noise from session to session, about one repetition, worth as much as four sessions.
 
-An index needs two sessions at each gym. If its standard error is above 15%, True PR shows none and says there are too few sessions.
+An index needs two sessions at each gym. If its standard error is above 15%, True PR shows none and says why.
+
+### Through a third gym
+
+All gyms of an exercise are fitted together, so A to B times B to C is exactly A to C. Someone who moved from A to B and later to C can therefore compare A with C without ever going straight from one to the other. That index is less certain, so when two or more sessions at a gym in between link the two, True PR shows it up to a standard error of 20%, marked as rough and with the name of that gym. Rough indexes are never used for the typical machine, the gym index on Records or to convert weights.
+
+In simulated histories of irregular lifters (six sessions at the gym in between, four months from A to C), the truth was inside the 95% interval of a rough index in 93 to 96% of cases, with a typical error of 12 to 13%. Without a gym in between it fell to 84% in the worst case, so then nothing is shown.
 
 ## The whole gym
 

@@ -15,8 +15,8 @@ export function GymIndex() {
     return config.gyms
       .filter((g) => g.id !== home && seen.has(g.id))
       .flatMap((g) => {
-        const { typical, machines } = compareGyms(summaries, rows, g.id, home);
-        const ratio = typical?.ratio ?? machines[0]?.ratio;
+        const { typical, clear } = compareGyms(summaries, rows, g.id, home);
+        const ratio = typical?.ratio ?? clear[0]?.ratio;
         return ratio ? [{ key: g.id, ratio }] : [];
       });
   }, [summaries, rows, config.gyms, home]);

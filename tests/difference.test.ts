@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fitMachines, t975, type MachinePoint } from '../src/lib/machine';
-import { compareGyms, difference, pool } from '../src/lib/difference';
+import { compareGyms, difference, pool, roughDifference } from '../src/lib/difference';
 import { estimate1RM } from '../src/lib/e1rm';
 import { flattenSets, summarizeExercises } from '../src/lib/records';
 import { splitAt } from '../src/lib/setup';
@@ -101,6 +101,33 @@ describe('the index is consistent', () => {
     const before = fitMachines(points)!.between('A', 'B')!.ratio;
     const after = fitMachines(points.map((p, i) => (i === 11 ? { ...p, e1rm: p.e1rm * 0.6 } : p)))!.between('A', 'B')!.ratio;
     expect(Math.abs(after / before - 1)).toBeLessThan(0.02);
+  });
+  it('gives a rough index only through a gym in between', () => {
+    const { u, z } = random(3);
+    let inside = 0;
+    let rough = 0;
+    for (let k = 0; k < 500; k++) {
+      let strength = 4;
+      let day = 20_000;
+      const truth = { A: 1, B: Math.exp(z() / 2), C: Math.exp(z() / 2) };
+      const session = (gymKey: 'A' | 'B' | 'C', days: number) => {
+        day += days;
+        strength += 0.0008 * days + 0.012 * Math.sqrt(days) * z();
+        return { date: ymd(day), startTime: ymd(day), workoutId: String(day), gymKey, e1rm: Math.exp(strength + 0.08 * z()) * truth[gymKey], topWeight: 1, reps: 1 };
+      };
+      const run = (gymKey: 'A' | 'B' | 'C', n: number, step: number) => Array.from({ length: n }, () => session(gymKey, Math.ceil(step * (0.5 + u()))));
+      const series = [...run('A', 20, 10), ...run('B', 6, 17), ...run('C', 11, 9)];
+      const d = roughDifference(series, 'A', 'C');
+      expect(difference(series, 'A', 'C') != null).toBe(d != null && d.via == null);
+      if (!d?.via) continue;
+      expect(d.via).toBe('B');
+      rough++;
+      if (d.low <= truth.C && truth.C <= d.high) inside++;
+      const without = roughDifference(series.filter((p) => p.gymKey !== 'B'), 'A', 'C');
+      expect(without?.via ?? null).toBeNull();
+    }
+    expect(rough).toBeGreaterThan(80);
+    expect(inside / rough).toBeGreaterThan(0.88);
   });
   it('says nothing with one session at a gym, or when the interval would be useless', () => {
     const p = (day: number, gymKey: string, e1rm: number) => ({ date: ymd(day), startTime: ymd(day), workoutId: String(day), gymKey, e1rm, topWeight: e1rm, reps: 1 });

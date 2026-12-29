@@ -8,7 +8,7 @@ const TICKS = [5, 10, 20, 30, 50, 70, 100, 150, 200, 300, 500, 1000];
 /** "100 kg at A take the same effort as 48 kg at B", for the whole gym and for each machine with its 95% interval. */
 export function DifferenceIndex({ result, a, b, onPick }: { result: GymDifference; a: string; b: string; onPick: (templateId: string) => void }) {
   const { config, gym } = useApp();
-  const { typical, machines, checks, drift, unknown } = result;
+  const { typical, machines, clear, checks, drift, unknown } = result;
   const [A, B] = [gym(a), gym(b)];
   const all = [...machines, ...checks];
 
@@ -24,37 +24,48 @@ export function DifferenceIndex({ result, a, b, onPick }: { result: GymDifferenc
       </section>
     );
 
-  const lead = typical ?? machines[0];
-  const top = Math.max(1, lead.ratio);
+  // Without a clear machine there is no number for the whole gym, only the rough ones below.
+  const lead = typical ?? clear[0] ?? null;
+  const top = Math.max(1, lead?.ratio ?? 1);
+  const via = [...new Set(all.flatMap((d) => (d.via ? [gym(d.via).name] : [])))].join(' and ');
   // Logarithmic, so half and double are equally far from 100.
   const lo = Math.log(Math.min(0.9, ...all.map((d) => d.low))) - 0.12;
   const hi = Math.log(Math.max(1.1, ...all.map((d) => d.high))) + 0.12;
   const at = (ratio: number) => ((Math.log(ratio) - lo) / (hi - lo)) * 100;
   const ticks = TICKS.filter((t) => at(t / 100) >= 0 && at(t / 100) <= 100);
-  const range = [machines[0], machines[machines.length - 1]];
+  const range = [clear[0], clear[clear.length - 1]];
 
   return (
     <section className="index" aria-labelledby="index-title">
       <h2 id="index-title">Difference index</h2>
-      <div className="index-pair">
-        <div style={fieldVars(A.color)}>
-          <p className="index-gym">{A.name}</p>
-          <p className="index-num" style={{ fontStretch: `${loadWidth(1 / top)}%` }}>
-            100
+      {lead ? (
+        <>
+          <div className="index-pair">
+            <div style={fieldVars(A.color)}>
+              <p className="index-gym">{A.name}</p>
+              <p className="index-num" style={{ fontStretch: `${loadWidth(1 / top)}%` }}>
+                100
+              </p>
+            </div>
+            <div style={fieldVars(B.color)}>
+              <p className="index-gym">{B.name}</p>
+              <p className="index-num" style={{ fontStretch: `${loadWidth(lead.ratio / top)}%` }}>
+                {index(lead.ratio)}
+              </p>
+            </div>
+          </div>
+          <p className="index-say">
+            {typical ? 'On a typical machine' : `On ${clear[0].title}`}, 100 {config.unit} at {A.name} take the same effort as about {index(lead.ratio)} {config.unit} at {B.name}
+            {lead.low != null && lead.high != null ? ` (95% interval ${index(lead.low)} to ${index(lead.high)})` : ''}.
+            {clear.length > 1 && ` Machine by machine it goes from ${index(range[0].ratio)} to ${index(range[1].ratio)}, so use the one you are on.`}
           </p>
-        </div>
-        <div style={fieldVars(B.color)}>
-          <p className="index-gym">{B.name}</p>
-          <p className="index-num" style={{ fontStretch: `${loadWidth(lead.ratio / top)}%` }}>
-            {index(lead.ratio)}
-          </p>
-        </div>
-      </div>
-      <p className="index-say">
-        {typical ? 'On a typical machine' : `On ${machines[0].title}`}, 100 {config.unit} at {A.name} take the same effort as about {index(lead.ratio)} {config.unit} at {B.name}
-        {lead.low != null && lead.high != null ? ` (95% interval ${index(lead.low)} to ${index(lead.high)})` : ''}.
-        {machines.length > 1 && ` Machine by machine it goes from ${index(range[0].ratio)} to ${index(range[1].ratio)}, so use the one you are on.`}
-      </p>
+        </>
+      ) : (
+        <p className="index-say">
+          No clear number for the whole gym yet. But you trained at {via} in between, which links the two: these are rough indexes, the {config.unit} at {B.name} that take the effort of 100 {config.unit} at{' '}
+          {A.name}.
+        </p>
+      )}
 
       <div className="forest" style={{ ['--same' as string]: `${at(1)}%` }}>
         <Group title="Machines" list={machines} at={at} onPick={onPick} />
@@ -90,6 +101,7 @@ export function DifferenceIndex({ result, a, b, onPick }: { result: GymDifferenc
 }
 
 function Group({ title, list, at, onPick }: { title: string; list: ExerciseDifference[]; at: (ratio: number) => number; onPick: (templateId: string) => void }) {
+  const { gym } = useApp();
   return (
     <>
       <h3>{title}</h3>
@@ -101,7 +113,7 @@ function Group({ title, list, at, onPick }: { title: string; list: ExerciseDiffe
                 {d.title}
               </button>
               <span className="small muted">
-                {d.fromSessions} and {d.toSessions} sessions
+                {d.fromSessions} and {d.toSessions} sessions{d.via && `, rough, through ${gym(d.via).name}`}
               </span>
             </span>
             <span className="forest-plot" aria-hidden="true">
