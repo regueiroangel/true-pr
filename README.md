@@ -12,7 +12,7 @@ You row 32.5 kg at your gym. You move, sit down at a T-bar that loads differentl
 
 True PR splits your history by gym, with one question and one button.
 
-Opening soon at **[truepr.regueiroangel.tech](https://truepr.regueiroangel.tech)**. [Watch the demo](docs/video/true-pr-demo.mp4) (82 seconds, captions, no sound).
+Live at **[truepr.regueiroangel.tech](https://truepr.regueiroangel.tech)**. [Watch the demo](docs/video/true-pr-demo.mp4) (82 seconds, captions, no sound).
 
 ## Test it in two minutes
 
