@@ -64,7 +64,8 @@ test.describe('connected', () => {
     await expect(page.getByRole('heading', { name: 'Pull Up (Assisted)' })).toHaveCount(0);
 
     await nav(page, 'Compare');
-    await expect(page.getByRole('heading', { name: 'Not comparable' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Different machines, so an estimate' })).toBeVisible();
+    await expect(page.locator('.compare-grid')).toContainText(/≈ [+−-]?\d/);
     await page.getByLabel('Exercise').selectOption({ label: 'Bench Press (Barbell)' });
     await expect(page.getByRole('heading', { name: 'Comparable as logged' })).toBeVisible();
   });

@@ -105,7 +105,8 @@ export function flattenSets(workouts: HevyWorkout[], config: Config, timeZone?: 
           date,
           templateId,
           sourceId: ex.exercise_template_id,
-          exerciseTitle: ex.title,
+          // Hevy writes the title in the language of the app that day: the exercise's own name stays the same everywhere.
+          exerciseTitle: templates[ex.exercise_template_id]?.title ?? ex.title,
           setIndex: s.index,
           type: s.type,
           weightKg: s.weight_kg,

@@ -5,7 +5,8 @@ import { GymTag, Rec } from './parts';
 import { Stage } from './Exercise';
 import { DifferenceIndex } from './DifferenceIndex';
 import { discParts } from '../lib/disc';
-import { compareGyms } from '../lib/difference';
+import { compareGyms, difference, index } from '../lib/difference';
+import type { Difference } from '../lib/machine';
 import { comparable, sessionSeries, type ExerciseSummary, type GymExerciseRecords, type RecordSet } from '../lib/records';
 import { day, num, pct } from '../lib/format';
 
@@ -57,6 +58,9 @@ export function Compare() {
   const cmp = a && b ? comparable(a, b, s.anywhere) : 'no';
   const mode = cmp === 'effective' ? 'effective' : 'raw';
   const pair = a && b && a !== b ? [a, b] : null;
+  // Different machines: what B is worth next to A once the machines are allowed for.
+  const estimate = pair && cmp === 'no' ? difference(series, aKey, bKey) : null;
+  const described = a?.equipment.machine || b?.equipment.machine;
 
   return (
     <div className="page">
@@ -118,7 +122,7 @@ export function Compare() {
         )}
         {a && b && (
           <>
-            <Verdict cmp={cmp} a={a} b={b} added={s.added} scale={s.scaleGym ? gym(s.scaleGym).name : ''} />
+            <Verdict cmp={cmp} a={a} b={b} added={s.added} scale={s.scaleGym ? gym(s.scaleGym).name : ''} estimate={estimate} />
             {pair && <Stage gyms={pair} parts={discParts(pair, series, gym, mode)} mode={mode} compact />}
             <div className="compare-grid" role="table" aria-label={`${s.title}: ${gym(a.gymKey).name} compared with ${gym(b.gymKey).name}`}>
               <div className="cg-row cg-head" role="row">
@@ -127,15 +131,15 @@ export function Compare() {
                 <span role="columnheader"><GymTag name={gym(b.gymKey).name} color={gym(b.gymKey).color} gymKey={b.gymKey} /></span>
                 <span role="columnheader">B compared with A</span>
               </div>
-              <Row label="Machine" a={a.equipment.machine ?? 'not described'} b={b.equipment.machine ?? 'not described'} />
-              <Row label="Load factor" a={a.equipment.calibrated ? num(a.equipment.factor, 3) : '1.0 (default)'} b={b.equipment.calibrated ? num(b.equipment.factor, 3) : '1.0 (default)'} />
+              {described && <Row label="Machine" a={a.equipment.machine ?? 'not described'} b={b.equipment.machine ?? 'not described'} />}
+              {(a.equipment.calibrated || b.equipment.calibrated) && <Row label="Load factor" a={a.equipment.calibrated ? num(a.equipment.factor, 3) : '1.0 (default)'} b={b.equipment.calibrated ? num(b.equipment.factor, 3) : '1.0 (default)'} />}
               <Row label="Sessions" a={sessions(a)} b={sessions(b)} />
               {ROWS.filter(([k]) => !(s.added && k === 'bestE1rm')).map(([k, label, kind]) => (
-                <RecRow key={k} label={`${label}, logged`} k={k} kind={kind} ra={a.raw} rb={b.raw} unit={config.unit} showDiff={cmp === 'same' || cmp === 'logged'} />
+                <RecRow key={k} label={`${label}, logged`} k={k} kind={kind} ra={a.raw} rb={b.raw} unit={config.unit} ratio={cmp === 'same' || cmp === 'logged' ? 1 : (estimate?.ratio ?? null)} />
               ))}
               {cmp === 'effective' &&
                 ROWS.map(([k, label, kind]) => (
-                  <RecRow key={`e-${k}`} label={`${label}, as if at ${gym(s.scaleGym ?? 'none').name}`} k={k} kind={kind} ra={a.effective} rb={b.effective} unit={config.unit} showDiff effective />
+                  <RecRow key={`e-${k}`} label={`${label}, as if at ${gym(s.scaleGym ?? 'none').name}`} k={k} kind={kind} ra={a.effective} rb={b.effective} unit={config.unit} ratio={1} effective />
                 ))}
             </div>
           </>
@@ -145,8 +149,8 @@ export function Compare() {
   );
 }
 
-function Verdict({ cmp, a, b, added, scale }: { cmp: ReturnType<typeof comparable>; a: GymExerciseRecords; b: GymExerciseRecords; added: boolean; scale: string }) {
-  const { gym } = useApp();
+function Verdict({ cmp, a, b, added, scale, estimate }: { cmp: ReturnType<typeof comparable>; a: GymExerciseRecords; b: GymExerciseRecords; added: boolean; scale: string; estimate: Difference | null }) {
+  const { gym, config } = useApp();
   if (cmp === 'same') return (
       <div className="verdict-big">
         <h3>Same gym on both sides</h3>
@@ -169,13 +173,23 @@ function Verdict({ cmp, a, b, added, scale }: { cmp: ReturnType<typeof comparabl
         </p>
       </div>
     );
-  const missing = [a, b].filter((g) => !g.equipment.calibrated).map((g) => gym(g.gymKey).name);
+  const [A, B] = [gym(a.gymKey).name, gym(b.gymKey).name];
+  if (estimate)
+    return (
+      <div className="verdict-big">
+        <h3>Different machines, so an estimate</h3>
+        <p>
+          100 {config.unit} at {A} take the same effort as about {index(estimate.ratio)} {config.unit} at {B} (95% interval {index(estimate.low)} to {index(estimate.high)}). The last column allows for
+          that: what is left is roughly your own progress. To see every session that way, open the <a href={href('exercise', a.templateId)}>exercise page</a>.
+        </p>
+      </div>
+    );
   return (
     <div className="verdict-big">
-      <h3>Not comparable as logged</h3>
+      <h3>Not comparable</h3>
       <p>
-      Logged weights at {gym(a.gymKey).name} and {gym(b.gymKey).name} come from different equipment. To compare {missing.join(' and ')}, open the{' '}
-      <a href={href('exercise', a.templateId)}>exercise page</a>: there you can show all your sessions as if at one gym.
+        {A} and {B} have different machines, so the weights do not mean the same. With so few sessions, or so long between one gym and the other, True PR cannot tell the machine from your own
+        progress. Each record still counts at its own gym.
       </p>
     </div>
   );
@@ -194,7 +208,7 @@ function Row({ label, a, b }: { label: string; a: string; b: string }) {
   );
 }
 
-function RecRow({ label, k, kind, ra, rb, unit, showDiff, effective }: { label: string; k: Kind; kind: 'weight' | 'e1rm' | 'volume'; ra: RecordSet; rb: RecordSet; unit: 'kg' | 'lbs'; showDiff: boolean; effective?: boolean }) {
+function RecRow({ label, k, kind, ra, rb, unit, ratio, effective }: { label: string; k: Kind; kind: 'weight' | 'e1rm' | 'volume'; ra: RecordSet; rb: RecordSet; unit: 'kg' | 'lbs'; ratio: number | null; effective?: boolean }) {
   const va = ra[k]?.value;
   const vb = rb[k]?.value;
   return (
@@ -202,7 +216,7 @@ function RecRow({ label, k, kind, ra, rb, unit, showDiff, effective }: { label: 
       <span role="rowheader">{label}</span>
       <span role="cell"><Rec hit={ra[k]} unit={unit} kind={kind} effective={effective} /></span>
       <span role="cell"><Rec hit={rb[k]} unit={unit} kind={kind} effective={effective} /></span>
-      <span role="cell" className="diff">{showDiff && va != null && vb != null ? pct(vb, va) : <span className="muted">not comparable</span>}</span>
+      <span role="cell" className="diff">{ratio != null && va != null && vb != null ? `${ratio === 1 ? '' : '≈ '}${pct(vb, va * ratio)}` : <span className="muted">–</span>}</span>
     </div>
   );
 }

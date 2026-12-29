@@ -17,8 +17,9 @@ export function DifferenceIndex({ result, a, b, onPick }: { result: GymDifferenc
       <section className="index-empty">
         <h2>No difference index yet</h2>
         <p>
-          It needs at least two sessions of the same machine exercise at both gyms, not too many months apart.
-          {unknown.length > 0 && ` So far ${unknown.length === 1 ? 'one exercise has' : `${unknown.length} exercises have`} too few.`}
+          It needs at least two sessions of the same machine exercise at both gyms, not many months apart.
+          {unknown.length > 0 &&
+            ` You did ${unknown.length === 1 ? 'one' : unknown.length} at both, but with too few sessions, or too long between one gym and the other, to tell the machine from your own progress.`}
         </p>
       </section>
     );
@@ -81,7 +82,7 @@ export function DifferenceIndex({ result, a, b, onPick }: { result: GymDifferenc
         </div>
       </div>
       <p className="small muted">
-        The dot is the index and the line its 95% interval. The progress you made between sessions is taken out. {unknown.length > 0 && `Too few sessions yet: ${unknown.map((u) => u.title).join(', ')}. `}
+        The dot is the index and the line its 95% interval. The progress you made between sessions is taken out. {unknown.length > 0 && `Not clear yet, with few sessions or a long gap: ${unknown.map((u) => u.title).join(', ')}. `}
         <a href="https://github.com/regueiroangel/true-pr/blob/main/docs/difference-index.md">How it is calculated</a>
       </p>
     </section>

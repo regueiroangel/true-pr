@@ -31,6 +31,15 @@ describe('flattenSets', () => {
   });
 });
 
+describe('exercise names', () => {
+  it('uses the name of the exercise, not the title of one workout in another language', () => {
+    const ws = [workout('a', '2026-01-01T10:00:00Z', [[TBAR, 'Remo en T', [set(50, 5)]]])];
+    const template = { id: TBAR, title: 'T Bar Row', type: 'weight_reps', equipment: 'machine', primary_muscle_group: 'upper_back', secondary_muscle_groups: [], is_custom: false };
+    expect(flattenSets(ws, config(), 'UTC', { [TBAR]: template })[0].exerciseTitle).toBe('T Bar Row');
+    expect(flattenSets(ws, config(), 'UTC')[0].exerciseTitle).toBe('Remo en T');
+  });
+});
+
 describe('computeRecords', () => {
   it('best weight prefers more reps on a weight tie, then the earlier date', () => {
     const ws = [
