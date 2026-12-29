@@ -10,11 +10,11 @@ One disc, two gyms. The whole inner disc is the record you can beat where you tr
 |---|---|
 | `assets/logo/lockup-black.svg`, `lockup-white.svg` | Mark and name, outlined (no font needed) |
 | `assets/logo/mark-black.svg`, `mark-white.svg` | Mark alone |
-| `assets/logo/icon-square.svg` | App icon without rounded corners |
+| `assets/logo/icon-square.svg` | App icon without rounded corners: the white mark on black |
 | `public/icon.svg`, `icon.png`, `apple-touch-icon.png` | Favicon and app icons |
 | `public/og.png` | Social card, 1200 × 630 |
 
-Keep the half ring on the left. Use the mark in black or white only; colour belongs to the field behind it. Never combine it with Hevy's logo.
+Keep the half ring on the left. Use the mark in black or white only; colour belongs to the gym fields. Never combine it with Hevy's logo.
 
 ## Reading a disc
 
