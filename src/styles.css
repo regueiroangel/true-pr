@@ -803,56 +803,35 @@ label.check input {
   translate: 0 2px;
 }
 
-/* Same effort at two gyms: each side as wide as its number */
+/* Same effort at two gyms, in one line */
 .gymindex {
-  margin-bottom: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 28px;
 }
 .gymindex h2 {
-  font-size: 1.375rem;
-  margin-bottom: 14px;
-}
-.gymindex ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 24px;
+  font-size: 1rem;
+  letter-spacing: 0;
 }
 .gymindex a {
-  display: grid;
-  gap: 10px;
+  display: flex;
   text-decoration: none;
 }
-.gymindex a:hover u {
-  text-decoration-thickness: 2px;
-}
-.gymindex-bar {
-  display: flex;
+.gymindex a:hover strong {
+  text-decoration: underline;
 }
 .gymindex-side {
-  flex: 1 1 0;
-  /* Wide enough for "100 kg", so a very light side stops shrinking here. */
-  min-width: 6.25rem;
-  display: grid;
-  align-content: space-between;
-  gap: 18px;
-  padding: 12px 14px 16px;
+  padding: 7px 12px;
   background: var(--gym);
   color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.3;
 }
-.gymindex-name {
-  font-weight: 650;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-.gymindex-side .load {
-  font-size: clamp(2.25rem, 5vw, 3.75rem);
-}
-.gymindex-say {
-  max-width: 80ch;
-}
-.gymindex-say u {
-  text-underline-offset: 3px;
+.gymindex strong {
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 /* The wall */

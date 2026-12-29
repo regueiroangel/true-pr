@@ -93,8 +93,8 @@ test.describe('connected', () => {
     await connect(page);
     await split(page);
     const index = page.getByRole('region', { name: 'Gym index' });
-    await expect(index).toContainText(/100 kg at Iron House feel like about \d+ kg at Basic-Fit/);
-    const value = await index.locator('.load').last().innerText();
+    await expect(index).toContainText(/Iron House 100 kg feels like Basic-Fit \d+ kg/);
+    const value = await index.locator('strong').last().innerText();
     await index.getByRole('link').click();
     await expect(page.getByLabel('Gym A')).toHaveValue(/./);
     await expect(page.locator('.index-num').last()).toHaveText(value.replace(/\D/g, ''));
