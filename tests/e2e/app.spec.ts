@@ -24,7 +24,8 @@ test.describe('without an account', () => {
     await expect(page.getByRole('heading', { name: /Did you change gyms around/ })).toBeVisible();
     await expect(page.getByText(/so it was the machines, not you/)).toBeVisible();
     await page.getByRole('button', { name: 'Split my history' }).click();
-    await expect(page.getByText(/One record for all gyms would say 32\.5 kg\. At New gym, the one to beat is/)).toBeVisible();
+    const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'T Bar Row' }) });
+    await expect(card).toContainText(/Old gym32\.5 kg.*New gymTo beat now12\.5 kg/);
   });
   test('says what happened when access is declined', async ({ page }) => {
     await page.goto('/#/?auth_error=access_denied');
@@ -51,8 +52,14 @@ test.describe('connected', () => {
     await connect(page);
     await split(page);
     const poster = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
-    await expect(poster('T Bar Row')).toContainText('One record for all gyms would say');
-    await expect(poster('Bench Press (Barbell)')).toContainText('it weighs the same at every gym');
+    const machines = page.getByRole('region', { name: 'Machines and cables' });
+    const free = page.getByRole('region', { name: 'Free weights' });
+    await expect(machines.getByRole('listitem').filter({ hasText: 'T Bar Row' })).toContainText(/Iron House.*Basic-FitTo beat now/);
+    await expect(free.getByRole('listitem').filter({ hasText: 'Bench Press (Barbell)' })).toContainText('Any gym');
+    // One gym at a time.
+    await page.getByRole('button', { name: 'Iron House' }).click();
+    await expect(machines).not.toContainText('Basic-Fit');
+    await expect(poster('Bench Press (Barbell)')).toBeVisible();
     await expect(page.getByText('1 assisted exercise is not shown')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Pull Up (Assisted)' })).toHaveCount(0);
 
@@ -79,6 +86,18 @@ test.describe('connected', () => {
     expect((there / 100) * ((await value()) / 100)).toBeCloseTo(1, 1);
     await section.getByRole('button', { name: 'Lat Pulldown (Cable)' }).click();
     await expect(page.getByLabel('Exercise')).toHaveValue('PULL');
+  });
+
+  test('Records opens with the index of the gyms, which leads to each machine', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    const index = page.getByRole('region', { name: 'Gym index' });
+    await expect(index).toContainText(/100 kg at Iron House feel like about \d+ kg at Basic-Fit/);
+    const value = await index.locator('.load').last().innerText();
+    await index.getByRole('link').click();
+    await expect(page.getByLabel('Gym A')).toHaveValue(/./);
+    await expect(page.locator('.index-num').last()).toHaveText(value.replace(/\D/g, ''));
   });
 
   test('estimates how two machines compare and puts the history on one scale', async ({ page, context }) => {

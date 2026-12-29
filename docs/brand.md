@@ -21,6 +21,7 @@ Keep the half ring on the left. Use the mark in black or white only; colour belo
 - **Sector**: a gym. The oldest starts at the bottom and time runs clockwise, so with two gyms the old one is on the left.
 - **Radius**: best weight there, relative to the best of all gyms.
 - **Groove**: a session. The first is nearest the hole. Wider means a higher estimated 1RM. White holds the weight record.
+- **Whole disc on light grey**: a free weight on the records page. It weighs the same everywhere, so every gym shares one record.
 - **Dashed line**: when history is shown as if at another gym, the weight as logged.
 
 The geometry is in `src/lib/disc.ts` and is unit-tested.

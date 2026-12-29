@@ -746,6 +746,48 @@ label.check input {
 .search {
   flex: 0 1 340px;
 }
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 2px solid #000;
+  border-radius: 99px;
+  background: none;
+  color: #000;
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+}
+.chips button:hover {
+  background: var(--wash);
+}
+.chips button[aria-pressed='true'] {
+  background: #000;
+  color: #fff;
+}
+.chips .swatch {
+  translate: none;
+}
+.records-head {
+  grid-template-columns: 1fr auto;
+  margin-bottom: 24px;
+}
+.records-head h1 {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+}
+.latest-reps {
+  font-size: 1.5rem;
+  font-weight: 750;
+}
 
 /* Gym tag */
 .gymtag {
@@ -761,32 +803,95 @@ label.check input {
   translate: 0 2px;
 }
 
-/* The wall */
-.wall {
+/* Same effort at two gyms: each side as wide as its number */
+.gymindex {
+  margin-bottom: 40px;
+}
+.gymindex h2 {
+  font-size: 1.375rem;
+  margin-bottom: 14px;
+}
+.gymindex ul {
   list-style: none;
-  margin: 0 0 40px;
+  margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  gap: 44px 20px;
+  gap: 24px;
 }
-.poster {
-  min-width: 0;
-}
-.poster > a {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
+.gymindex a {
+  display: grid;
+  gap: 10px;
   text-decoration: none;
 }
-.poster-lead {
-  grid-column: span 2;
-  grid-row: span 2;
+.gymindex a:hover u {
+  text-decoration-thickness: 2px;
+}
+.gymindex-bar {
+  display: flex;
+}
+.gymindex-side {
+  flex: 1 1 0;
+  /* Wide enough for "100 kg", so a very light side stops shrinking here. */
+  min-width: 6.25rem;
+  display: grid;
+  align-content: space-between;
+  gap: 18px;
+  padding: 12px 14px 16px;
+  background: var(--gym);
+  color: var(--ink);
+}
+.gymindex-name {
+  font-weight: 650;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.gymindex-side .load {
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+}
+.gymindex-say {
+  max-width: 80ch;
+}
+.gymindex-say u {
+  text-underline-offset: 3px;
+}
+
+/* The wall */
+.shelf {
+  margin-bottom: 48px;
+}
+.shelf > p {
+  margin: 10px 0 24px;
+  max-width: 68ch;
+}
+.wall {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 36px 20px;
+}
+/* Title, picture and notes line up across a row. */
+.poster,
+.poster > a {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  row-gap: 10px;
+}
+.poster > a {
+  text-decoration: none;
+}
+.poster h3 {
+  font-size: 1.25rem;
+  line-height: 1.1;
+  align-self: end;
 }
 .art {
   container-type: inline-size;
   position: relative;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 5 / 6;
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: stretch;
@@ -794,24 +899,17 @@ label.check input {
 .art-1 {
   grid-template-columns: 1fr;
 }
-.poster-lead .art {
-  aspect-ratio: auto;
-  flex: 1 1 auto;
-  min-height: 480px;
-}
 .art-disc {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: min(80%, 100cqi);
+  /* A little high: the numbers sit below it. */
+  translate: 0 -5%;
+  width: 70%;
   height: fit-content;
 }
-/* The large poster is tall: its disc hangs high so it shows before you scroll. */
-@media (min-width: 681px) {
-  .poster-lead .art-disc {
-    width: 90%;
-    margin: 12cqi auto auto;
-  }
+.art-3 .art-disc {
+  translate: none;
 }
 .poster .disc-light {
   transition: transform 0.7s var(--ease);
@@ -819,7 +917,7 @@ label.check input {
 .poster > a:hover {
   --light: 128deg;
 }
-.poster > a:hover h2 {
+.poster > a:hover h3 {
   text-decoration: underline;
   text-decoration-thickness: 3px;
   text-underline-offset: 4px;
@@ -836,51 +934,62 @@ label.check input {
   justify-content: space-between;
   padding: 4.5cqi;
   min-width: 0;
-  font-weight: 650;
   line-height: 1.15;
 }
-.art-2 .art-text:last-child {
-  text-align: right;
-  align-items: end;
+.art-gym,
+.art-record {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.art-gym {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.art-beat {
+  padding: 3px 7px;
+  background: #000;
+  color: #fff;
+  font-size: 0.8125rem;
 }
 .art-text .load {
   font-size: 13.5cqi;
 }
-.poster-lead .art-text {
-  font-size: 1.25rem;
-  padding: 3.4cqi;
-}
-.poster-lead .art-text .load {
-  font-size: 14cqi;
-}
-.poster h2 {
-  font-size: 1.375rem;
-  line-height: 1.08;
-  margin: 16px 0 6px;
-}
-.poster-lead h2 {
-  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
-  letter-spacing: -0.03em;
-}
-.verdict {
-  margin-bottom: 8px;
-  max-width: 58ch;
-}
-.poster-lead .verdict {
-  font-size: 1.1875rem;
-}
-.caption {
-  display: grid;
-  gap: 8px;
-  font-size: 0.9375rem;
-  line-height: 1.4;
-}
-.caption dd {
-  color: var(--mute);
+.field-set {
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
-.poster-lead .caption {
-  grid-template-columns: 1fr 1fr;
+.art-text:nth-child(3) {
+  text-align: right;
+}
+.art-text:nth-child(3) > * {
+  justify-items: end;
+}
+.poster-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.poster-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.poster-list .load {
+  font-size: 1.625rem;
+}
+.poster-list .load-unit {
+  font-size: 0.875rem;
+}
+.poster-list .field-set {
+  grid-column: 1 / -1;
+}
+.poster-note {
+  font-size: 0.9375rem;
+  color: var(--mute);
 }
 
 /* Exercise */
@@ -1797,12 +1906,6 @@ code {
   display: none;
 }
 
-@media (max-width: 1240px) and (min-width: 681px) {
-  .poster-lead .caption {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 900px) {
   .hero {
     --seam: 50%;
@@ -1916,19 +2019,15 @@ code {
   .gymcard {
     min-height: 0;
   }
-  .wall {
-    gap: 40px;
+  .art {
+    aspect-ratio: 1;
   }
-  .poster-lead {
-    grid-column: auto;
-    grid-row: auto;
+  .art-disc {
+    width: 54%;
+    translate: 0 -7%;
   }
-  .poster-lead .art {
-    aspect-ratio: 4 / 5;
-    min-height: 0;
-  }
-  .poster-lead .caption {
-    grid-template-columns: 1fr;
+  .search {
+    flex-basis: 100%;
   }
   .stage-1 .field {
     grid-template-columns: 1fr;
@@ -2003,6 +2102,8 @@ code {
 @media (forced-colors: active) {
   .swatch,
   .art,
+  .art-beat,
+  .gymindex-side,
   .field,
   .gymcard,
   .latest,

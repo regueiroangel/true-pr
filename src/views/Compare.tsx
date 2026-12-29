@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useApp } from '../state';
-import { href } from '../router';
+import { href, useRoute } from '../router';
 import { GymTag, Rec } from './parts';
 import { Stage } from './Exercise';
 import { DifferenceIndex } from './DifferenceIndex';
@@ -23,8 +23,10 @@ export function Compare() {
     const seen = new Set(summaries.flatMap((s) => s.byGym.map((g) => g.gymKey)));
     return config.gyms.filter((g) => seen.has(g.id)).map((g) => g.id);
   }, [summaries, config.gyms]);
-  const [pickedA, setA] = useState<string | null>(null);
-  const [pickedB, setB] = useState<string | null>(null);
+  // The index on the records page links to its own pair.
+  const { query } = useRoute();
+  const [pickedA, setA] = useState(() => query.get('a'));
+  const [pickedB, setB] = useState(() => query.get('b'));
   const bKey = pickedB && gyms.includes(pickedB) ? pickedB : home && gyms.includes(home) ? home : gyms[gyms.length - 1];
   const aKey = pickedA && gyms.includes(pickedA) ? pickedA : (gyms.find((k) => k !== bKey) ?? bKey);
   const result = useMemo(() => compareGyms(summaries, rows, aKey, bKey), [summaries, rows, aKey, bKey]);

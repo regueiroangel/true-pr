@@ -37,22 +37,23 @@ async function shots([welcome, question], viewport, scale, list) {
   await context.close();
 }
 
-const top = (selector) => (page) => page.locator(selector).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 24));
+const top = (selector) => (page) => page.locator(selector).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 24));
 const share = (page) => page.getByRole('button', { name: 'Share' }).click();
-await shots(['0-welcome', '4-question'], { width: 1280, height: 860 }, 1.5, [
-  ['1-records', 'records', top('.page-head')],
+const desktop = shots(['0-welcome', '4-question'], { width: 1280, height: 860 }, 1.5, [
+  ['1-records', 'records', top('.filters')],
   ['2-exercise', 'exercise/DEMO-TBAR'],
   ['3-compare', 'compare', top('.index')],
   ['5-next', 'next'],
   ['6-scale', 'exercise/DEMO-TBAR', (page) => page.getByRole('button', { name: /^Show all my history/ }).click()],
   ['7-gyms', 'gyms'],
 ]);
-await shots(['phone-welcome', 'phone-question'], { width: 390, height: 844 }, 2, [
-  ['phone-records', 'records', top('.wall')],
+const phone = shots(['phone-welcome', 'phone-question'], { width: 390, height: 844 }, 2, [
+  ['phone-records', 'records', top('.shelf')],
   ['phone-next', 'next'],
   ['phone-exercise', 'exercise/DEMO-TBAR'],
   ['phone-gyms', 'gyms'],
   ['phone-share', 'exercise/DEMO-TBAR', share],
 ]);
+await Promise.all([desktop, phone]);
 await browser.close();
 await server.close();

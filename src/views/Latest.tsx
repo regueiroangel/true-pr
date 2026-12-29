@@ -35,12 +35,14 @@ export function Latest() {
           {records.map((r) => (
             <li key={r.templateId}>
               <a href={href('exercise', r.templateId)}>{title(r.templateId)}</a>
-              <Load value={r.value} of={r.value} unit={unit} />
+              <span>
+                <Load value={r.weightKg} of={r.weightKg} unit={unit} /> <span className="latest-reps">× {r.reps}</span>
+              </span>
               <p>
                 {r.kind === 'weight'
-                  ? `Best weight ${r.anywhere ? 'at any gym' : 'here'}, for ${r.reps} reps. It was ${weight(r.before, unit)}.`
-                  : `Best estimated 1RM ${r.anywhere ? 'at any gym' : 'here'}, from ${weight(r.weightKg, unit)} × ${r.reps}. It was ${weight(r.before, unit)}.`}
-                {r.hiddenBy != null && ` One record for all gyms would still say ${weight(r.hiddenBy, unit)}.`}
+                  ? `Heaviest set ${r.anywhere ? 'at any gym' : 'here'}. Before: ${weight(r.before, unit)}.`
+                  : `Best estimated 1RM ${r.anywhere ? 'at any gym' : 'here'}: ${weight(r.value, unit)}. Before: ${weight(r.before, unit)}.`}
+                {r.hiddenBy != null && ` One record for all gyms would hide it behind ${weight(r.hiddenBy, unit)}.`}
               </p>
               <ShareFor id={r.templateId} />
             </li>

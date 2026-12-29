@@ -12,7 +12,7 @@ You row 32.5 kg at your gym. You move, sit down at a T-bar that loads differentl
 
 True PR splits your history by gym, with one question and one button.
 
-Live at **[truepr.regueiroangel.tech](https://truepr.regueiroangel.tech)**. [Watch the demo](docs/video/true-pr-demo.mp4) (82 seconds, captions, no sound).
+Live at **[truepr.regueiroangel.tech](https://truepr.regueiroangel.tech)**. [Watch the demo](docs/video/true-pr-demo.mp4) (90 seconds, captions, no sound).
 
 ## Test it in two minutes
 
@@ -23,7 +23,7 @@ npm install && npm run dev    # Node 22 or later, http://localhost:5173
 ```
 
 1. Press **Try with sample data**. True PR has found the day this person changed gyms, and says why it thinks so.
-2. Press **Split my history**. Machines now have a record per gym. The bench press keeps one, because a barbell weighs the same everywhere.
+2. Press **Split my history**. **Records** opens with the gym index: 100 kg at the old gym feel like about 48 kg at the new one. Machines now have a record per gym, with the one to beat now marked. The bench press keeps one, because a barbell weighs the same everywhere.
 3. Open **T Bar Row** and scroll to *The same effort at each gym*. Press **Show all my history as if at New gym**: what looked like a fall was progress.
 4. Open **Compare**: the difference index of the two gyms, machine by machine.
 5. Open **Next**: for the next workout, the sets that would be a record at this gym.
@@ -34,6 +34,7 @@ npm install && npm run dev    # Node 22 or later, http://localhost:5173
 | | |
 |---|---|
 | ![The question](docs/screenshots/4-question.png) | **Finds the move by itself.** Several machine exercises jump on the same days and stay there, while your free weights do not. It shows that evidence and asks. Moves up count too. |
+| ![Records](docs/screenshots/1-records.png) | **Keeps machines and free weights apart.** A machine has one record per gym, a barbell one for all of them. The gym index at the top says how far apart the numbers of your gyms are. |
 | ![Next](docs/screenshots/5-next.png) | **Tells you what to beat.** The sets that would be a record at the gym you are in, using weights that machine has. It says what counts as a record, not what you should lift. |
 | ![Exercise](docs/screenshots/2-exercise.png) | **Draws each exercise as a record.** One colour per gym, one groove per session, as large as your best weight there. Touch a groove to see its sets. The same numbers are in a table below. |
 | ![Compare](docs/screenshots/3-compare.png) | **Measures how far apart two gyms are.** The difference index: 100 kg at one take the same effort as 48 kg at the other. One per machine, each with its 95% interval, from your own sessions and with your progress taken out. Your free weights are the check. |
