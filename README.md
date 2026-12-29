@@ -40,10 +40,11 @@ npm install && npm run dev    # Node 22 or later, http://localhost:5173
 | ![Compare](docs/screenshots/3-compare.png) | **Measures how far apart two gyms are.** The difference index: 100 kg at one take the same effort as 48 kg at the other. One per machine, each with its 95% interval, from your own sessions and with your progress taken out. Your free weights are the check. |
 
 <p>
-<img src="docs/screenshots/phone-next.png" width="24%" alt="Next on a phone">
-<img src="docs/screenshots/phone-exercise.png" width="24%" alt="One exercise on a phone">
-<img src="docs/screenshots/phone-gyms.png" width="24%" alt="Gyms on a phone">
-<img src="docs/screenshots/phone-share.png" width="24%" alt="The picture to share">
+<img src="docs/screenshots/phone-records.png" width="19%" alt="Records on a phone">
+<img src="docs/screenshots/phone-next.png" width="19%" alt="Next on a phone">
+<img src="docs/screenshots/phone-exercise.png" width="19%" alt="One exercise on a phone">
+<img src="docs/screenshots/phone-gyms.png" width="19%" alt="Gyms on a phone">
+<img src="docs/screenshots/phone-share.png" width="19%" alt="The picture to share">
 </p>
 
 Also: pictures to share with gym names hidden if you want, a last-workout summary with the records you set there, joining an exercise you copied for another gym, kilograms or pounds, and opening without a connection once you have visited it.
