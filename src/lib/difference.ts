@@ -12,7 +12,7 @@ export function difference(series: SessionPoint[], from: string, to: string): Di
   return d && d.se <= MAX_SE ? d : null;
 }
 
-/** A third gym with two or more sessions between leaving one gym and starting at the other: Synergym, then this one, then Basic-Fit. */
+/** A third gym with two or more sessions between leaving one gym and starting at the other. */
 function bridge(series: SessionPoint[], from: string, to: string): string | null {
   let left = -1;
   for (let i = 0; i < series.length; i++) {
