@@ -37,14 +37,18 @@ async function shots([welcome, question], viewport, scale, list) {
   await context.close();
 }
 
-const top = (selector) => (page) => page.locator(selector).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 24));
+const top = (selector, pad = 24) => (page) =>
+  page.locator(selector).first().evaluate((el, p) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - p), pad);
 const share = (page) => page.getByRole('button', { name: 'Share' }).click();
 const desktop = shots(['0-welcome', '4-question'], { width: 1280, height: 860 }, 1.5, [
   ['1-records', 'records', top('.filters')],
   ['2-exercise', 'exercise/DEMO-TBAR'],
   ['3-compare', 'compare', top('.index')],
   ['5-next', 'next'],
-  ['6-scale', 'exercise/DEMO-TBAR', (page) => page.getByRole('button', { name: /^Show all my history/ }).click()],
+  ['6-scale', 'exercise/DEMO-TBAR', async (page) => {
+    await page.getByRole('button', { name: /^Show all my history/ }).click();
+    await top('.chart > :first-child', 24)(page);
+  }],
   ['7-gyms', 'gyms'],
 ]);
 const phone = shots(['phone-welcome', 'phone-question'], { width: 390, height: 844 }, 2, [
