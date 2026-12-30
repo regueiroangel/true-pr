@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fitMachines, t975, type MachinePoint } from '../src/lib/machine';
-import { compareGyms, difference, pool, roughDifference } from '../src/lib/difference';
+import { closestGym, compareGyms, difference, gymIndex, pool, roughDifference, type GymDifference } from '../src/lib/difference';
 import { estimate1RM } from '../src/lib/e1rm';
 import { flattenSets, summarizeExercises } from '../src/lib/records';
 import { splitAt } from '../src/lib/setup';
@@ -162,5 +162,35 @@ describe('a whole gym', () => {
     // The sample lifter stops for a month before the move and restarts 6% lower on the bench.
     expect(r.drift).toBeCloseTo(0.94, 1);
     expect(r.typical!.low!).toBeLessThan(r.typical!.ratio);
+  });
+});
+
+describe('the gym to compare with, before anyone picks', () => {
+  const machine = (via: string | null) => ({ templateId: 't', title: 'T', ratio: 0.5, low: 0.4, high: 0.6, se: 0.05, fromSessions: 5, toSessions: 5, moves: 1, via });
+  const of = (over: Partial<GymDifference>): GymDifference => ({ typical: null, machines: [], clear: [], checks: [], drift: null, unknown: [], ...over });
+  const clear = of({ machines: [machine(null)], clear: [machine(null)] });
+  const rough = of({ machines: [machine('B')] });
+  const none = of({});
+  /** One session a day at each gym of the text, oldest first. */
+  const days = (text: string) => [...text].map((gymKey, i) => ({ gymKey, workoutId: `w${i}`, startTime: `${ymd(20_000 + i)}T18:00:00Z` }));
+  const gyms = (list: Record<string, GymDifference>) => Object.entries(list).map(([key, result]) => ({ key, result }));
+
+  it('is the last one before this one, not the oldest', () => {
+    expect(closestGym(days('AAABBBCCC'), gyms({ A: clear, B: clear }))).toBe('B');
+    expect(closestGym(days('AAABBBAAACCC'), gyms({ A: clear, B: clear }))).toBe('A');
+  });
+  it('does not count one visit as training there', () => {
+    expect(closestGym(days('AAABBBCCCACC'), gyms({ A: clear, B: clear }))).toBe('B');
+  });
+  it('is one with a clear index if there is one, then one with a rough index', () => {
+    expect(closestGym(days('AAABBBCCC'), gyms({ A: clear, B: rough }))).toBe('A');
+    expect(closestGym(days('AAABBBCCC'), gyms({ A: rough, B: none }))).toBe('A');
+    expect(closestGym(days('AAABBBCCC'), gyms({ A: none, B: none }))).toBe('B');
+    expect(closestGym(days('CCC'), [])).toBeNull();
+  });
+  it('gives a whole gym one number only from clear machines', () => {
+    expect(gymIndex(rough)).toBeNull();
+    expect(gymIndex(clear)?.ratio).toBe(0.5);
+    expect(gymIndex(of({ ...clear, typical: { ratio: 0.7, low: null, high: null } }))?.ratio).toBe(0.7);
   });
 });

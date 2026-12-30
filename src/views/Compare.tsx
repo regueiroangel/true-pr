@@ -3,10 +3,9 @@ import { useApp } from '../state';
 import { href, useRoute } from '../router';
 import { GymTag, Rec } from './parts';
 import { Stage } from './Exercise';
-import { GymPicker, gymOptions } from './GymSelect';
 import { DifferenceIndex } from './DifferenceIndex';
 import { discParts } from '../lib/disc';
-import { compareGyms, index, roughDifference, type RoughDifference } from '../lib/difference';
+import { closestGym, compareEach, index, roughDifference, type RoughDifference } from '../lib/difference';
 import { comparable, sessionSeries, type ExerciseSummary, type GymExerciseRecords, type RecordSet } from '../lib/records';
 import { day, num, pct } from '../lib/format';
 
@@ -29,8 +28,9 @@ export function Compare() {
   const [pickedA, setA] = useState(() => query.get('a'));
   const [pickedB, setB] = useState(() => query.get('b'));
   const bKey = pickedB && gyms.includes(pickedB) ? pickedB : home && gyms.includes(home) ? home : gyms[gyms.length - 1];
-  const aKey = pickedA && gyms.includes(pickedA) ? pickedA : (gyms.find((k) => k !== bKey) ?? bKey);
-  const result = useMemo(() => compareGyms(summaries, rows, aKey, bKey), [summaries, rows, aKey, bKey]);
+  const others = useMemo(() => compareEach(summaries, rows, gyms.filter((k) => k !== bKey), bKey), [summaries, rows, gyms, bKey]);
+  const closest = useMemo(() => closestGym(rows, others), [rows, others]);
+  const aKey = others.some((o) => o.key === pickedA) ? pickedA! : (closest ?? bKey);
 
   const atBoth = (s: ExerciseSummary) => [aKey, bKey].every((k) => s.byGym.some((g) => g.gymKey === k));
   // Machines first: that is where the comparison is not obvious.
@@ -57,43 +57,28 @@ export function Compare() {
   const b = s.byGym.find((g) => g.gymKey === bKey);
   const cmp = a && b ? comparable(a, b, s.anywhere) : 'no';
   const mode = cmp === 'effective' ? 'effective' : 'raw';
-  const pair = a && b && a !== b ? [a, b] : null;
+  const pair = a && b ? [a, b] : null;
   // Different machines: what B is worth next to A once the machines are allowed for.
   const estimate = pair && cmp === 'no' ? roughDifference(series, aKey, bKey) : null;
   const described = a?.equipment.machine || b?.equipment.machine;
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <h1>Compare two gyms</h1>
-        <p>How far apart their machines are, measured from your own sessions. A barbell weighs the same everywhere; machines do not.</p>
-      </div>
-      <div className="compare-pick">
-        <label>
-          Gym A
-          <GymPicker value={aKey} onChange={setA} options={gymOptions(gyms.map(gym))} />
-        </label>
-        <label>
-          Gym B
-          <GymPicker value={bKey} onChange={setB} options={gymOptions(gyms.map(gym))} />
-        </label>
-        <button className="btn" onClick={() => { setA(bKey); setB(aKey); }}>
-          Swap
-        </button>
-      </div>
-
-      {aKey !== bKey && (
-        <DifferenceIndex
-          result={result}
-          a={aKey}
-          b={bKey}
-          onPick={(id) => {
-            setTid(id);
-            detail.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-            detail.current?.querySelector('select')?.focus({ preventScroll: true });
-          }}
-        />
-      )}
+    <div className="page compare">
+      <h1>Compare two gyms</h1>
+      <DifferenceIndex
+        others={others}
+        a={aKey}
+        b={bKey}
+        onPair={(x, y) => {
+          setA(x);
+          setB(y);
+        }}
+        onPick={(id) => {
+          setTid(id);
+          detail.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+          detail.current?.querySelector('select')?.focus({ preventScroll: true });
+        }}
+      />
 
       <section className="compare-one" ref={detail}>
         <h2>One exercise, side by side</h2>
@@ -131,7 +116,7 @@ export function Compare() {
               {(a.equipment.calibrated || b.equipment.calibrated) && <Row label="Load factor" a={a.equipment.calibrated ? num(a.equipment.factor, 3) : '1.0 (default)'} b={b.equipment.calibrated ? num(b.equipment.factor, 3) : '1.0 (default)'} />}
               <Row label="Sessions" a={sessions(a)} b={sessions(b)} />
               {ROWS.filter(([k]) => !(s.added && k === 'bestE1rm')).map(([k, label, kind]) => (
-                <RecRow key={k} label={`${label}, logged`} k={k} kind={kind} ra={a.raw} rb={b.raw} unit={config.unit} ratio={cmp === 'same' || cmp === 'logged' ? 1 : (estimate?.ratio ?? null)} />
+                <RecRow key={k} label={`${label}, logged`} k={k} kind={kind} ra={a.raw} rb={b.raw} unit={config.unit} ratio={cmp === 'logged' ? 1 : (estimate?.ratio ?? null)} />
               ))}
               {cmp === 'effective' &&
                 ROWS.map(([k, label, kind]) => (
@@ -147,12 +132,6 @@ export function Compare() {
 
 function Verdict({ cmp, a, b, added, scale, estimate }: { cmp: ReturnType<typeof comparable>; a: GymExerciseRecords; b: GymExerciseRecords; added: boolean; scale: string; estimate: RoughDifference | null }) {
   const { gym, config } = useApp();
-  if (cmp === 'same') return (
-      <div className="verdict-big">
-        <h3>Same gym on both sides</h3>
-        <p>Pick two different gyms to compare.</p>
-      </div>
-    );
   if (cmp === 'logged')
     return (
       <div className="verdict-big">

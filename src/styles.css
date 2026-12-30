@@ -1978,26 +1978,27 @@ code {
   }
 }
 
-/* Compare */
-.compare-pick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 40px;
+/* Compare: the index is the first thing on the page, so its title is one line and the pickers are part of it. */
+.compare {
+  padding-top: 16px;
 }
-.compare-pick label {
-  flex: 1 1 220px;
-}
-.compare-pick .btn {
-  align-self: end;
+.compare > h1 {
+  font-size: clamp(1.75rem, 4.4vw, 4rem);
+  margin-bottom: 12px;
 }
 
-/* Difference index: the two gyms as one number each, then every machine on a logarithmic ruler */
-.index,
-.index-empty {
+/* Gym index: the two gyms as one number each, then every machine on a logarithmic ruler */
+.index {
   margin-bottom: 72px;
   display: grid;
   gap: 20px;
+}
+.index > h2 {
+  margin-bottom: -6px;
+}
+.index-empty {
+  display: grid;
+  gap: 10px;
 }
 .index-empty p,
 .index-say {
@@ -2005,36 +2006,153 @@ code {
 }
 .index-say {
   font-size: 1.1875rem;
+  text-wrap: pretty;
 }
 .index-pair {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   margin: 0 calc(var(--gutter) * -1);
 }
 .index-pair > div {
+  --seam-gap: clamp(8px, 2vw, 28px);
   background: var(--gym);
   color: var(--ink);
-  padding: 24px var(--gutter) 28px;
+  padding: 16px var(--gutter) 24px;
   min-width: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 24px;
+}
+.index-pair > div:first-child {
+  padding-right: var(--seam-gap);
 }
 .index-pair > div:last-child {
+  padding-left: var(--seam-gap);
   text-align: right;
 }
-.index-gym {
-  font-size: 1.375rem;
-  font-weight: 750;
-  overflow-wrap: anywhere;
+/* Between the label and the picker there is room for the button on the seam. */
+.index-pair label {
+  gap: 12px;
+  max-width: 460px;
+}
+.index-pair > div:last-child label {
+  width: 100%;
+  justify-self: end;
+}
+.index-pair .gymselect {
+  text-align: left;
+}
+.index-pair .gymselect:focus-visible {
+  outline-color: var(--ink);
+}
+/* On the seam, beside the labels: it turns the two fields around. */
+.index-swap {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  translate: -50%;
+  min-height: 40px;
+  padding: 4px 16px;
+  border: 2px solid #000;
+  border-radius: 99px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.index-swap:hover {
+  background: #000;
+  color: #fff;
+}
+.index-swap:focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 3px #000;
 }
 .index-num {
-  font-size: clamp(4.5rem, 15vw, 12.5rem);
+  align-self: end;
+  font-size: clamp(4.25rem, 15vw, 12rem);
   font-weight: 850;
-  line-height: 0.86;
+  line-height: 0.76;
   letter-spacing: -0.045em;
-  margin-top: 18px;
+}
+/* The numbers start and end on the same lines as the pickers. */
+.index-pair > div:first-child .index-num {
+  margin-left: -0.055em;
+}
+.index-pair > div:last-child .index-num {
+  margin-right: 0.02em;
+}
+/* With room for both, the other gyms go beside what the numbers mean. */
+@media (min-width: 901px) {
+  .index {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    column-gap: 48px;
+  }
+  .index > :not(.index-say, .index-empty, .index-others) {
+    grid-column: 1 / -1;
+  }
+  .index-say,
+  .index-empty {
+    grid-column: 1;
+  }
+}
+/* Every gym next to B, for three gyms or more: its colour and name, then the number in the colour of B. */
+.index-others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.index-others p {
+  flex-basis: 100%;
+  font-weight: 650;
+}
+.index-others button {
+  display: flex;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid #000;
+  background: var(--wash);
+  color: #000;
+  font: inherit;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+.index-others button > * {
+  display: flex;
+  align-items: center;
+  padding: 4px 12px;
+  background: var(--gym);
+  color: var(--ink);
+}
+.index-others span {
+  font-weight: 650;
+}
+.index-others strong {
+  font-weight: 800;
+}
+.index-others button:hover > * {
+  text-decoration: underline;
+}
+/* A plate marks the one chosen, as in the lists of gyms. */
+.index-others button[aria-pressed='true'] > span::before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 2.75px, var(--ink) 3.5px);
 }
 .forest h3 {
   font-size: 1.0625rem;
   margin: 20px 0 4px;
+}
+.index-say ~ .forest > h3:first-child {
+  margin-top: 4px;
 }
 .forest ul {
   list-style: none;
@@ -2733,12 +2851,32 @@ code {
 
 /* Phones: the pages are under the thumb */
 @media (max-width: 680px) {
-  .compare-pick {
-    gap: 12px;
+  .compare {
+    padding-top: 6px;
   }
-  .compare-pick label {
-    flex: 1 1 130px;
-    min-width: 0;
+  .compare > h1 {
+    margin-bottom: 8px;
+  }
+  .index {
+    gap: 14px;
+  }
+  .index > h2 {
+    font-size: 1.25rem;
+    margin-bottom: -4px;
+  }
+  .index-pair > div {
+    padding-block: 14px 18px;
+    gap: 18px;
+  }
+  .index-swap {
+    top: 6px;
+  }
+  .index-num {
+    font-size: 19.5vw;
+  }
+  .index-say {
+    font-size: 1.0625rem;
+    line-height: 1.4;
   }
   .forest-row {
     grid-template-columns: minmax(0, 1fr) auto;

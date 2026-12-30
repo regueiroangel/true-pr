@@ -35,8 +35,8 @@ export interface RoughDifference extends Difference {
 }
 
 /** Like `difference`, but also gives a rough index when a gym in between links the two. */
-export function roughDifference(series: SessionPoint[], from: string, to: string): RoughDifference | null {
-  const d = fitMachines(series)?.between(from, to) ?? null;
+export function roughDifference(series: SessionPoint[], from: string, to: string, fit = fitMachines(series)): RoughDifference | null {
+  const d = fit?.between(from, to) ?? null;
   if (!d || d.se > ROUGH_SE) return null;
   if (d.se <= MAX_SE) return { ...d, via: null };
   const via = bridge(series, from, to);
@@ -97,8 +97,11 @@ function common(checks: Difference[]): number | null {
   return clear ? Math.exp(m) : null;
 }
 
-export function compareGyms(summaries: ExerciseSummary[], rows: SetRow[], from: string, to: string): GymDifference {
-  const out: GymDifference = { typical: null, machines: [], clear: [], checks: [], drift: null, unknown: [] };
+export const compareGyms = (summaries: ExerciseSummary[], rows: SetRow[], from: string, to: string): GymDifference => compareEach(summaries, rows, [from], to)[0].result;
+
+/** Each of several gyms next to `to`. An exercise is fitted once for all of them, which is nearly all the work. */
+export function compareEach(summaries: ExerciseSummary[], rows: SetRow[], from: string[], to: string): Array<{ key: string; result: GymDifference }> {
+  const all = from.map((key) => ({ key, result: { typical: null, machines: [], clear: [], checks: [], drift: null, unknown: [] } as GymDifference }));
   const byExercise = new Map<string, SetRow[]>();
   for (const r of rows) {
     const l = byExercise.get(r.templateId);
@@ -106,18 +109,43 @@ export function compareGyms(summaries: ExerciseSummary[], rows: SetRow[], from: 
     else byExercise.set(r.templateId, [r]);
   }
   for (const s of summaries) {
-    if (s.added || from === to || ![from, to].every((k) => s.byGym.some((g) => g.gymKey === k))) continue;
+    const at = (key: string) => s.byGym.some((g) => g.gymKey === key);
+    const shared = s.added || !at(to) ? [] : all.filter(({ key }) => key !== to && at(key));
+    if (shared.length === 0) continue;
     const { templateId, title } = s;
-    const d = roughDifference(sessionSeries(byExercise.get(templateId) ?? [], templateId), from, to);
-    if (d) (s.anywhere ? out.checks : out.machines).push({ ...d, templateId, title });
-    else if (!s.anywhere) out.unknown.push({ templateId, title });
+    const series = sessionSeries(byExercise.get(templateId) ?? [], templateId);
+    const fit = fitMachines(series);
+    for (const { key, result } of shared) {
+      const d = roughDifference(series, key, to, fit);
+      if (d) (s.anywhere ? result.checks : result.machines).push({ ...d, templateId, title });
+      else if (!s.anywhere) result.unknown.push({ templateId, title });
+    }
   }
-  out.machines.sort((a, b) => a.ratio - b.ratio);
-  out.checks.sort((a, b) => a.ratio - b.ratio);
-  out.clear = out.machines.filter((d) => !d.via);
-  out.typical = pool(out.clear);
-  out.drift = common(out.checks.filter((d) => !d.via));
-  return out;
+  for (const { result } of all) {
+    result.machines.sort((a, b) => a.ratio - b.ratio);
+    result.checks.sort((a, b) => a.ratio - b.ratio);
+    result.clear = result.machines.filter((d) => !d.via);
+    result.typical = pool(result.clear);
+    result.drift = common(result.checks.filter((d) => !d.via));
+  }
+  return all;
+}
+
+/** What a whole gym differs: a typical machine or, when only one is clear, that machine. Null when none is. */
+export const gymIndex = (d: GymDifference): { ratio: number; low: number | null; high: number | null } | null => d.typical ?? d.clear[0] ?? null;
+
+/**
+ * The gym to compare with before anyone picks one: with a clear index if there is one, then with a rough one. Among
+ * equals, where the person trained last, by their last session but one there, so that a single visit does not count.
+ */
+export function closestGym(rows: Array<Pick<SetRow, 'gymKey' | 'workoutId' | 'startTime'>>, others: Array<{ key: string; result: GymDifference }>): string | null {
+  const known = (d: GymDifference) => (gymIndex(d) ? 2 : d.machines.length > 0 ? 1 : 0);
+  const last = (key: string) => {
+    const starts = [...new Map(rows.filter((r) => r.gymKey === key).map((r) => [r.workoutId, r.startTime])).values()].sort().reverse();
+    return starts[1] ?? starts[0] ?? '';
+  };
+  const order = others.map(({ key, result }) => ({ key, known: known(result), last: last(key) }));
+  return order.sort((a, b) => b.known - a.known || b.last.localeCompare(a.last))[0]?.key ?? null;
 }
 
 /** Kilograms at one gym for 100 at the other. */

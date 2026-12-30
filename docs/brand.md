@@ -40,6 +40,8 @@ Later questions (a new move, a date, a visit) use the same field, with the gyms 
 
 A picker starts with a block in the colour of the gym chosen, with a plate on it. In the open list every option is a field and the plate marks the one chosen. The colours of a gym are a row of plates on the gym's own card, each with its name, and all with a black edge, so the one that matches the card is still seen.
 
+On Compare the two pickers are inside the two fields of the gym index, each above its number, so a gym is named once. **Swap** sits on the seam between them.
+
 ## Split logbook
 
 The proof behind "Did you change gyms?": real workouts on the fields of their gyms, each field headed by the gym's name. Fields touch, and the seam between them is the day of the move. Picking a workout slides the seam to it. The unit is said once, above the table, and the year only when there is more than one. The picked workout is a plate; the others are rings.

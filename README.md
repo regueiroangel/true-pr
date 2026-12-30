@@ -21,7 +21,7 @@ Open [truepr.regueiroangel.tech](https://truepr.regueiroangel.tech). No Hevy acc
 1. Press **Try with sample data**. True PR asks *Did you change gyms around 10 Sep 2026?* and says why: four machine exercises fell by 42% to 71%, and the bench press held. Each gym is a field of its own colour, oldest first, with its name on it. The workouts on both sides of the move are under *Is 10 Sep right?*
 2. Press **Split my history**. **Records** opens with the gym index: 100 kg at the old gym feel like about 48 kg at the new one. Machines now have a record per gym, with the one to beat now marked. The bench press keeps one, because a barbell weighs the same everywhere.
 3. Open **T Bar Row** and scroll to *The same effort at each gym*. Press **Show all my history as if at New gym**, then look at the chart above it. What looked like a fall was progress: the best estimated 1RM goes from 14.9 to 17.1 kg.
-4. Open **Compare**: the difference index of the two gyms, machine by machine.
+4. Open **Compare**: the gym index of the two gyms, and the difference index of each machine under it.
 5. Open **Next**: for the next workout, the sets that would be a record at this gym.
 6. Press **Share** on any exercise.
 

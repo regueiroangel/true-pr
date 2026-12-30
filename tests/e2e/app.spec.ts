@@ -371,7 +371,7 @@ test.describe('connected', () => {
     await connect(page);
     await split(page);
     await nav(page, 'Compare');
-    const section = page.getByRole('region', { name: 'Difference index' });
+    const section = page.getByRole('region', { name: 'Gym index' });
     await expect(section).toContainText('On a typical machine, 100 kg at Iron House take the same effort as about');
     const row = section.getByRole('listitem').filter({ hasText: 'T Bar Row' });
     const value = async () => Number(await row.locator('strong').innerText());
@@ -383,6 +383,60 @@ test.describe('connected', () => {
     expect((there / 100) * ((await value()) / 100)).toBeCloseTo(1, 1);
     await section.getByRole('button', { name: 'Lat Pulldown (Cable)' }).click();
     await expect(page.getByLabel('Exercise')).toHaveValue('PULL');
+  });
+
+  test('Compare opens on the index: both fields, what they say and the first machine, on one screen', async ({ page, context }) => {
+    await pretendHevy(context, { workouts: three() });
+    await connect(page);
+    await page.getByLabel('First you trained at').fill('Campus');
+    await page.getByLabel('Then you moved to').fill('Iron House');
+    await page.getByLabel('Now you train at').fill('Basic-Fit');
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    await page.getByRole('button', { name: 'Dismiss' }).click();
+    for (const [width, height] of [[360, 780], [390, 844], [820, 1100], [1280, 720]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/#/records');
+      await nav(page, 'Compare');
+      await expect(page.locator('.index-num')).toHaveCount(2);
+      const bar = (await page.getByRole('navigation').boundingBox())!;
+      // On a phone the pages are at the bottom, over the page.
+      const end = bar.y > height / 2 ? bar.y : height;
+      const bottom = async (l: Locator) => l.evaluate((e) => e.getBoundingClientRect().bottom);
+      const at = `${width} × ${height}`;
+      expect(await bottom(page.locator('.index-pair')), `fields at ${at}`).toBeLessThan(end * 0.75);
+      expect(await bottom(page.locator('.index-say')), `sentence at ${at}`).toBeLessThan(end);
+      expect(await bottom(page.locator('.forest li').first().locator('.forest-value')), `first machine at ${at}`).toBeLessThan(end);
+      const pickers = await page.locator('.index-pair .gymselect').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().top));
+      expect(await bottom(page.getByRole('button', { name: 'Swap' })), `Swap clear of the pickers at ${at}`).toBeLessThan(Math.min(...pickers));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `sideways scroll at ${at}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('with three gyms Compare starts at the last move, shows every gym, and never the same one twice', async ({ page, context }) => {
+    await pretendHevy(context, { workouts: three() });
+    await connect(page);
+    await page.getByLabel('First you trained at').fill('Campus');
+    await page.getByLabel('Then you moved to').fill('Iron House');
+    await page.getByLabel('Now you train at').fill('Basic-Fit');
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    await nav(page, 'Compare');
+    const chosen = (side: string) => page.getByLabel(`Gym ${side}`).locator('option:checked');
+    const pair = async (a: string, b: string) => {
+      await expect(chosen('A')).toHaveText(a);
+      await expect(chosen('B')).toHaveText(b);
+    };
+    await pair('Iron House', 'Basic-Fit');
+    const others = page.getByRole('group', { name: /100 kg at each gym/ }).getByRole('button');
+    await expect(others).toHaveText([/^Campus\s*\d+$/, /^Iron House\s*\d+$/]);
+    await expect(others.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await others.nth(0).click();
+    await pair('Campus', 'Basic-Fit');
+    await expect(page.locator('.index-num').last()).toHaveText((await others.nth(0).innerText()).match(/\d+$/)![0]);
+    // Choosing the gym of the other side turns the pair around.
+    await page.getByLabel('Gym B').selectOption({ label: 'Campus' });
+    await pair('Basic-Fit', 'Campus');
+    await page.getByRole('button', { name: 'Swap' }).click();
+    await pair('Campus', 'Basic-Fit');
   });
 
   test('Records opens with the index of the gyms, which leads to each machine', async ({ page, context }) => {

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useApp } from '../state';
 import { fieldVars } from '../lib/color';
-import { compareGyms, index } from '../lib/difference';
+import { compareEach, gymIndex, index } from '../lib/difference';
 
 /**
  * The difference index in one glance: 100 kg at another gym next to what takes the same effort where you train now.
@@ -12,13 +12,11 @@ export function GymIndex() {
   const list = useMemo(() => {
     if (!home) return [];
     const seen = new Set(summaries.flatMap((s) => s.byGym.map((g) => g.gymKey)));
-    return config.gyms
-      .filter((g) => g.id !== home && seen.has(g.id))
-      .flatMap((g) => {
-        const { typical, clear } = compareGyms(summaries, rows, g.id, home);
-        const ratio = typical?.ratio ?? clear[0]?.ratio;
-        return ratio ? [{ key: g.id, ratio }] : [];
-      });
+    const others = config.gyms.map((g) => g.id).filter((id) => id !== home && seen.has(id));
+    return compareEach(summaries, rows, others, home).flatMap(({ key, result }) => {
+      const ratio = gymIndex(result)?.ratio;
+      return ratio ? [{ key, ratio }] : [];
+    });
   }, [summaries, rows, config.gyms, home]);
   if (!home || list.length === 0) return null;
 

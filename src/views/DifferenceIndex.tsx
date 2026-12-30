@@ -1,82 +1,147 @@
+import type { ReactNode } from 'react';
 import { useApp } from '../state';
+import { GymPicker, gymOptions, type GymOption } from './GymSelect';
 import { fieldVars } from '../lib/color';
 import { loadWidth } from '../lib/disc';
-import { index, type ExerciseDifference, type GymDifference } from '../lib/difference';
+import { gymIndex, index, type ExerciseDifference, type GymDifference } from '../lib/difference';
 
 const TICKS = [5, 10, 20, 30, 50, 70, 100, 150, 200, 300, 500, 1000];
 
-/** "100 kg at A take the same effort as 48 kg at B", for the whole gym and for each machine with its 95% interval. */
-export function DifferenceIndex({ result, a, b, onPick }: { result: GymDifference; a: string; b: string; onPick: (templateId: string) => void }) {
+interface Props {
+  /** Each of the other gyms next to B, oldest first. A is one of them. */
+  others: Array<{ key: string; result: GymDifference }>;
+  a: string;
+  b: string;
+  onPair: (a: string, b: string) => void;
+  onPick: (templateId: string) => void;
+}
+
+/**
+ * Two gyms as two fields: each holds its own picker and its number, 100 at A and the same effort at B. Then every gym
+ * next to B, when there are more than two, and each machine with its 95% interval.
+ */
+export function DifferenceIndex({ others, a, b, onPair, onPick }: Props) {
   const { config, gym } = useApp();
-  const { typical, machines, clear, checks, drift, unknown } = result;
-  const [A, B] = [gym(a), gym(b)];
-  const all = [...machines, ...checks];
+  const result = others.find((o) => o.key === a)!.result;
+  const lead = gymIndex(result);
+  const top = Math.max(1, lead?.ratio ?? 1);
+  const options = gymOptions(config.gyms.filter((g) => g.id === b || others.some((o) => o.key === g.id)));
+
+  return (
+    <section className="index" aria-labelledby="index-title">
+      <h2 id="index-title">Gym index</h2>
+      <div className="index-pair">
+        {/* Choosing the gym of the other side turns the pair around: a gym is never compared with itself. */}
+        <Side label="Gym A" options={options} value={a} onChange={(k) => onPair(k, k === b ? a : b)} load={lead && 1 / top}>
+          100
+        </Side>
+        <button className="index-swap" onClick={() => onPair(b, a)}>
+          Swap
+        </button>
+        <Side label="Gym B" options={options} value={b} onChange={(k) => onPair(k === a ? b : a, k)} load={lead && lead.ratio / top}>
+          {lead && index(lead.ratio)}
+        </Side>
+      </div>
+      <Says result={result} a={a} b={b} />
+      {others.length > 1 && (
+        <div className="index-others" role="group" aria-labelledby="index-others-title">
+          <p id="index-others-title">
+            How 100 {config.unit} at each gym feel at {gym(b).name}:
+          </p>
+          {others.map((o) => {
+            const known = gymIndex(o.result);
+            return (
+              <button key={o.key} aria-pressed={o.key === a} onClick={() => onPair(o.key, b)}>
+                <span style={fieldVars(gym(o.key).color)}>{gym(o.key).name}</span> <strong style={known ? fieldVars(gym(b).color) : undefined}>{known ? index(known.ratio) : 'not clear yet'}</strong>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {result.machines.length > 0 && <Machines result={result} b={b} onPick={onPick} />}
+    </section>
+  );
+}
+
+/** One gym of the pair: its picker and, when the index is clear, its number, as wide as it is heavy. */
+function Side({ label, options, value, onChange, load, children }: { label: string; options: GymOption[]; value: string; onChange: (key: string) => void; load: number | null; children: ReactNode }) {
+  return (
+    <div style={fieldVars(options.find((o) => o.value === value)!.color)}>
+      <label>
+        {label}
+        <GymPicker value={value} onChange={onChange} options={options} />
+      </label>
+      {load != null && (
+        <p className="index-num" style={{ fontStretch: `${loadWidth(load)}%` }}>
+          {children}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** What the two numbers mean, or why there are none. */
+function Says({ result, a, b }: { result: GymDifference; a: string; b: string }) {
+  const { config, gym } = useApp();
+  const { typical, machines, clear, unknown } = result;
+  const lead = gymIndex(result);
+  // "Basic-Fit" does not break at its hyphen.
+  const [A, B] = [a, b].map((k) => (
+    <span key={k} className="whole">
+      {gym(k).name}
+    </span>
+  ));
 
   if (machines.length === 0)
     return (
-      <section className="index-empty">
-        <h2>No difference index yet</h2>
+      <div className="index-empty">
+        <h3>No index for these two yet</h3>
         <p>
           It needs at least two sessions of the same machine exercise at both gyms, not many months apart.
           {unknown.length > 0 &&
             ` You did ${unknown.length === 1 ? 'one' : unknown.length} at both, but with too few sessions, or too long between one gym and the other, to tell the machine from your own progress.`}
         </p>
-      </section>
+      </div>
     );
+  if (!lead)
+    return (
+      <p className="index-say">
+        No clear number for the whole gym yet. But you trained at {[...new Set(machines.flatMap((d) => (d.via ? [gym(d.via).name] : [])))].join(' and ')} in between, which links the two: these are rough indexes, the {config.unit} at {B} that take the effort of 100{' '}
+        {config.unit} at {A}.
+      </p>
+    );
+  return (
+    <p className="index-say">
+      {typical ? 'On a typical machine' : `On ${clear[0].title}`}, 100 {config.unit} at {A} take the same effort as about {index(lead.ratio)} {config.unit} at {B}
+      {lead.low != null && lead.high != null ? ` (95% interval ${index(lead.low)} to ${index(lead.high)})` : ''}.
+      {clear.length > 1 && ` Machine by machine it goes from ${index(clear[0].ratio)} to ${index(clear[clear.length - 1].ratio)}, so use the one you are on.`}
+    </p>
+  );
+}
 
-  // Without a clear machine there is no number for the whole gym, only the rough ones below.
-  const lead = typical ?? clear[0] ?? null;
-  const top = Math.max(1, lead?.ratio ?? 1);
-  const via = [...new Set(all.flatMap((d) => (d.via ? [gym(d.via).name] : [])))].join(' and ');
+/** Every machine on a logarithmic ruler, and the free weights as a check. */
+function Machines({ result, b, onPick }: { result: GymDifference; b: string; onPick: (templateId: string) => void }) {
+  const { gym } = useApp();
+  const { machines, checks, drift, unknown } = result;
+  const all = [...machines, ...checks];
   // Logarithmic, so half and double are equally far from 100.
   const lo = Math.log(Math.min(0.9, ...all.map((d) => d.low))) - 0.12;
   const hi = Math.log(Math.max(1.1, ...all.map((d) => d.high))) + 0.12;
   const at = (ratio: number) => ((Math.log(ratio) - lo) / (hi - lo)) * 100;
   const ticks = TICKS.filter((t) => at(t / 100) >= 0 && at(t / 100) <= 100);
-  const range = [clear[0], clear[clear.length - 1]];
 
   return (
-    <section className="index" aria-labelledby="index-title">
-      <h2 id="index-title">Difference index</h2>
-      {lead ? (
-        <>
-          <div className="index-pair">
-            <div style={fieldVars(A.color)}>
-              <p className="index-gym">{A.name}</p>
-              <p className="index-num" style={{ fontStretch: `${loadWidth(1 / top)}%` }}>
-                100
-              </p>
-            </div>
-            <div style={fieldVars(B.color)}>
-              <p className="index-gym">{B.name}</p>
-              <p className="index-num" style={{ fontStretch: `${loadWidth(lead.ratio / top)}%` }}>
-                {index(lead.ratio)}
-              </p>
-            </div>
-          </div>
-          <p className="index-say">
-            {typical ? 'On a typical machine' : `On ${clear[0].title}`}, 100 {config.unit} at {A.name} take the same effort as about {index(lead.ratio)} {config.unit} at {B.name}
-            {lead.low != null && lead.high != null ? ` (95% interval ${index(lead.low)} to ${index(lead.high)})` : ''}.
-            {clear.length > 1 && ` Machine by machine it goes from ${index(range[0].ratio)} to ${index(range[1].ratio)}, so use the one you are on.`}
-          </p>
-        </>
-      ) : (
-        <p className="index-say">
-          No clear number for the whole gym yet. But you trained at {via} in between, which links the two: these are rough indexes, the {config.unit} at {B.name} that take the effort of 100 {config.unit} at{' '}
-          {A.name}.
-        </p>
-      )}
-
+    <>
       <div className="forest" style={{ ['--same' as string]: `${at(1)}%` }}>
         <Group title="Machines" list={machines} at={at} onPick={onPick} />
         {checks.length > 0 && (
           <>
             <Group title="Free weights, as a check" list={checks} at={at} onPick={onPick} />
             <p className="small muted forest-note">
-              A free weight should come out at 100.{' '}
+              A barbell weighs the same everywhere, so a free weight should come out at 100.{' '}
               {drift == null
                 ? 'Yours do, within their interval: the machines changed, not you.'
-                : `Yours say you were about ${Math.abs(Math.round((drift - 1) * 100))}% ${drift < 1 ? 'weaker' : 'stronger'} at ${B.name}. That part of the machine indexes may be you, not the machines.`}
+                : `Yours say you were about ${Math.abs(Math.round((drift - 1) * 100))}% ${drift < 1 ? 'weaker' : 'stronger'} at ${gym(b).name}. That part of the machine indexes may be you, not the machines.`}
             </p>
           </>
         )}
@@ -93,10 +158,11 @@ export function DifferenceIndex({ result, a, b, onPick }: { result: GymDifferenc
         </div>
       </div>
       <p className="small muted">
-        The dot is the index and the line its 95% interval. The progress you made between sessions is taken out. {unknown.length > 0 && `Not clear yet, with few sessions or a long gap: ${unknown.map((u) => u.title).join(', ')}. `}
+        Measured from your own sessions, with the progress you made between them taken out. The dot is the index and the line its 95% interval.{' '}
+        {unknown.length > 0 && `Not clear yet, with few sessions or a long gap: ${unknown.map((u) => u.title).join(', ')}. `}
         <a href="https://github.com/regueiroangel/true-pr/blob/main/docs/difference-index.md">How it is calculated</a>
       </p>
-    </section>
+    </>
   );
 }
 
