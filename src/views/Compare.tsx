@@ -3,6 +3,7 @@ import { useApp } from '../state';
 import { href, useRoute } from '../router';
 import { GymTag, Rec } from './parts';
 import { Stage } from './Exercise';
+import { GymPicker, gymOptions } from './GymSelect';
 import { DifferenceIndex } from './DifferenceIndex';
 import { discParts } from '../lib/disc';
 import { compareGyms, index, roughDifference, type RoughDifference } from '../lib/difference';
@@ -70,15 +71,11 @@ export function Compare() {
       <div className="compare-pick">
         <label>
           Gym A
-          <select value={aKey} onChange={(e) => setA(e.target.value)}>
-            {gyms.map((k) => <option key={k} value={k}>{gym(k).name}</option>)}
-          </select>
+          <GymPicker value={aKey} onChange={setA} options={gymOptions(gyms.map(gym))} />
         </label>
         <label>
           Gym B
-          <select value={bKey} onChange={(e) => setB(e.target.value)}>
-            {gyms.map((k) => <option key={k} value={k}>{gym(k).name}</option>)}
-          </select>
+          <GymPicker value={bKey} onChange={setB} options={gymOptions(gyms.map(gym))} />
         </label>
         <button className="btn" onClick={() => { setA(bKey); setB(aKey); }}>
           Swap

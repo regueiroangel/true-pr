@@ -1,6 +1,7 @@
 import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state';
 import { href } from '../router';
+import { GymField, useSideBySide } from './GymField';
 import { day, dayMonth, num, toUnit } from '../lib/format';
 import { assignWorkout, localDate, normTag } from '../lib/assign';
 import { fieldVars } from '../lib/color';
@@ -10,39 +11,19 @@ import {
   assignVisit,
   currentGym,
   ensureGym,
-  firstDay,
   gymHistory,
   historyProblem,
   moveBoundary,
   nextDay,
   overridePrecedence,
   prevDay,
+  settle,
   splitAt,
   trainHereFrom,
-  type HistoryProblem,
   type Stay,
 } from '../lib/setup';
 import { dismissKey, openSuggestions, type ChangeSuggestion } from '../lib/insights';
 import type { Config } from '../lib/types';
-
-/** Minimum gym rows shown on first setup. More are added automatically when more stretches are found. */
-const ROWS = 3;
-/** Changes named in the first-run heading, latest first. */
-export const asked = (all: ChangeSuggestion[]): ChangeSuggestion[] =>
-  [...all]
-    .filter((s) => s.kind === 'move' || s.kind === 'recent')
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, ROWS - 1);
-
-const problemText = (p: HistoryProblem): string => {
-  if (p.kind === 'now') return 'Name the gym where you train now.';
-  if (p.kind === 'date') return `Add your last day at ${p.name.trim()}. A rough date is fine.`;
-  if (p.kind === 'same') return `${p.name.trim()} is there twice in a row. Leave one of them empty.`;
-  return `Your last day at ${p.name.trim()} has to be before your last day at ${p.after.trim()}.`;
-};
-
-/** What a gym is called in the logbook until it has a name. */
-const UNNAMED = ['Gym now', 'Gym before', 'Gym before that'];
 
 /** One side of a change, as the logbook paints it. */
 interface Side {
@@ -50,7 +31,7 @@ interface Side {
   color: string;
 }
 
-/** One question for a first-time user: the last gyms. Answering it assigns every workout, past and future. */
+/** One question for a first-time user: which gyms. Answering it assigns every workout, past and future. */
 export function Setup() {
   const { config, suggestions, findings } = useApp();
   const changes = useMemo(
@@ -62,240 +43,269 @@ export function Setup() {
   return <SetupPanel key={changes.map((c) => c.date).join()} changes={changes} mixed={findings.mixed} />;
 }
 
+/** A gym on screen. Rows are kept latest first, as `gymHistory` takes them, and shown oldest first. */
+interface Row extends Stay {
+  key: number;
+  /** The change found on the day this stay ended. Absent for a gym added by hand, and for the gym of today. */
+  change: ChangeSuggestion | null;
+  /** Rows with the same number have the same machines: someone went back to a gym. */
+  stretch: number | null;
+  typed?: boolean;
+  /** The day was chosen on a workout, so there is nothing left to ask about it. */
+  picked?: boolean;
+}
+
+/** "around 4 Jun and 8 Sep 2026": the year once when it is the same. */
+function around(changes: ChangeSuggestion[]): string {
+  const dates = changes.map((c) => c.date).sort();
+  const once = new Set(dates.map((d) => d.slice(0, 4))).size === 1;
+  return dates.map((d, i) => (once && i < dates.length - 1 ? dayMonth(d) : day(d))).join(' and ');
+}
+
+const workoutsIn = (n: number) => `${n} ${n === 1 ? 'workout' : 'workouts'}`;
+
 function SetupPanel({ changes, mixed }: { changes: ChangeSuggestion[]; mixed: boolean }) {
   const { setConfig, meta, workouts } = useApp();
   const demo = meta?.source === 'demo';
   const today = localDate(new Date().toISOString());
-  const rowCount = Math.max(ROWS, changes.length + 1);
-  const blank = (i: number): Stay => ({ name: '', until: i > 0 && changes[i - 1] ? prevDay(changes[i - 1].date) : '' });
-  const [stays, setStays] = useState<Stay[]>(() =>
-    Array.from({ length: rowCount }, (_, i) => ({ ...blank(i), name: demo ? (['New gym', 'Old gym'][i] ?? '') : '' })),
-  );
-  const [touched, setTouched] = useState<Record<number, boolean>>({});
-  const [nudged, setNudged] = useState<Record<number, boolean>>({});
-  const [activeChange, setActiveChange] = useState(0);
-  const workoutDates = useMemo(() => workouts.map((w) => localDate(w.start_time)), [workouts]);
+  const dates = useMemo(() => workouts.map((w) => localDate(w.start_time)).sort(), [workouts]);
+  const [rows, setRows] = useState<Row[]>(() => [
+    { key: 0, name: demo ? 'New gym' : '', until: '', change: null, stretch: changes[0]?.toStretch ?? null },
+    ...changes.map((c, i) => ({ key: i + 1, name: demo && i === 0 ? 'Old gym' : '', until: prevDay(c.date), change: c, stretch: c.fromStretch })),
+  ]);
+  /** The rows before each change taken out, to put it back. */
+  const [undo, setUndo] = useState<Row[][]>([]);
+  const [opened, setOpened] = useState<string | null>();
+  const [tried, setTried] = useState(false);
+  const [added, setAdded] = useState<number | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const wide = useSideBySide(rows.length);
 
-  // Stretch index for each row (latest first) so returns (A -> B -> A) can mirror their gym name.
-  const rowStretch = (i: number): number | null => {
-    if (changes.length === 0) return null;
-    if (i === 0) return changes[0].toStretch;
-    if (i - 1 < changes.length) return changes[i - 1].fromStretch;
-    return null;
-  };
+  const found = rows.flatMap((r) => r.change ?? []);
+  const only = found.length === 1;
+  // Side by side there is room for the proof of one change under the fields. One under another, it opens between them.
+  const open = opened === undefined ? (wide ? (found[0]?.date ?? null) : null) : opened;
 
-  // The colours the gyms get when saved: oldest first, one per name. A row nobody named or found has none.
-  const colors: Array<string | null> = stays.map(() => null);
+  // The colours the gyms are saved with: oldest first, one per gym.
+  const colors: string[] = [];
   const byGym = new Map<string, string>();
-  for (let i = stays.length - 1; i >= 0; i--) {
-    const stretch = rowStretch(i);
-    const key = normTag(stays[i].name) || (stretch !== null ? `stretch ${stretch}` : '');
-    if (!key) continue;
-    if (!byGym.has(key)) byGym.set(key, nextGymColor([...byGym.values()]));
-    colors[i] = byGym.get(key)!;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const { name, stretch, key } = rows[i];
+    const gym = normTag(name) || (stretch !== null ? `stretch ${stretch}` : `row ${key}`);
+    if (!byGym.has(gym)) byGym.set(gym, nextGymColor([...byGym.values()]));
+    colors[i] = byGym.get(gym)!;
   }
-  const side = (i: number): Side => ({ name: stays[i].name.trim() || (UNNAMED[i] ?? 'Earlier gym'), color: colors[i] ?? nextGymColor([]) });
+  const last = rows.length - 1;
+  const unnamed = (i: number) => (i === 0 ? 'Gym now' : last === 1 ? 'Gym before' : `${['First', 'Second', 'Third', 'Fourth', 'Fifth'][last - i] ?? 'Another'} gym`);
+  const side = (i: number): Side => ({ name: rows[i].name.trim() || unnamed(i), color: colors[i] });
+  const label = (i: number) => (last === 0 ? 'You train at' : i === 0 ? 'Now you train at' : i < last ? 'Then you moved to' : last === 1 ? 'Before, you trained at' : 'First you trained at');
+  /** First day at the gym of a row: the day after the last one at the gym before. */
+  const since = (i: number): string => (rows[i + 1]?.until ? nextDay(rows[i + 1].until) : '');
 
-  // Date span and workout count for each active row so the user immediately recognises each stay.
-  const spans = stays.map((s, i) => {
-    const active = i === 0 || Boolean(s.until) || Boolean(normTag(s.name)) || rowStretch(i) !== null;
-    if (!active) return null;
-    const to = i === 0 ? null : s.until || null;
-    let from: string | null = null;
-    for (let j = i + 1; j < stays.length; j++) {
-      if (stays[j].until) {
-        from = nextDay(stays[j].until);
-        break;
-      }
+  const settled = settle(rows.map(({ name, until }, i) => ({ name, until, color: colors[i] })));
+  const problem = ((): { row: number; at: 'name' | 'since'; text: string } | null => {
+    const p = historyProblem(settled);
+    if (p?.kind === 'now') return { row: 0, at: 'name', text: 'Write the name of the gym where you train now.' };
+    for (let i = 0; i < last; i++) {
+      const from = since(i);
+      const needed = rows[i + 1].change || normTag(rows[i + 1].name);
+      if (!from && needed) return { row: i, at: 'since', text: 'Add your first day here. A rough date is fine.' };
+      if (from > today) return { row: i, at: 'since', text: 'That day has not come yet.' };
+      if (from && i > 0 && rows[i].until && from > rows[i].until) return { row: i, at: 'since', text: `That is after you started at ${side(i - 1).name}.` };
     }
-    const count = workoutDates.filter((d) => (!from || d >= from) && (!to || d <= to)).length;
-    const when = from && to ? `${dayMonth(from)} – ${dayMonth(to)}` : from ? `from ${dayMonth(from)}` : to ? `until ${dayMonth(to)}` : 'all workouts';
-    return { from, to, count, when };
-  });
+    if (p?.kind === 'same') return { row: rows.findIndex((r) => r.name === p.name), at: 'name', text: `${p.name.trim()} is there twice in a row.` };
+    return null;
+  })();
+  const several = byGym.size > 1;
 
-  // Chronological segments for the live overview bar.
-  const timeline = stays
-    .map((_, i) => ({ i, span: spans[i], color: colors[i], name: side(i).name }))
-    .filter((x): x is { i: number; span: NonNullable<(typeof spans)[number]>; color: string; name: string } => x.span !== null && x.color !== null && (x.i <= changes.length || Boolean(normTag(stays[x.i].name))))
-    .reverse();
+  function rename(i: number, name: string) {
+    setRows((list) => list.map((r, j) => (j === i ? { ...r, name, typed: true } : r.stretch !== null && r.stretch === list[i].stretch && !r.typed ? { ...r, name } : r)));
+  }
+  /** `from`: first day at the gym of row `i`, so the gym before ends the day before. */
+  function start(i: number, from: string, picked = false) {
+    setRows((list) => list.map((r, j) => (j === i + 1 ? { ...r, until: from ? prevDay(from) : '', picked: picked && from !== r.change?.date } : r)));
+  }
+  /** There was no change at the end of row `i`: both sides are one gym. */
+  function join(i: number) {
+    setUndo((u) => [...u, rows]);
+    setRows((list) => list.flatMap((r, j) => (j === i ? [] : j === i - 1 && !normTag(r.name) ? [{ ...r, name: list[i].name }] : [r])));
+    setOpened(undefined);
+  }
+  function putBack() {
+    const before = undo[undo.length - 1];
+    setRows(before.map((r) => ({ ...r, name: rows.find((x) => x.key === r.key)?.name || r.name })));
+    setUndo((u) => u.slice(0, -1));
+    setOpened(undefined);
+  }
+  function addEarlier() {
+    const key = Math.max(...rows.map((r) => r.key)) + 1;
+    setRows((list) => [...list, { key, name: '', until: '', change: null, stretch: null }]);
+    setAdded(key);
+    setUndo([]);
+    setTried(false);
+  }
 
-  const edit = (i: number, patch: Partial<Stay>) => {
-    if (patch.name !== undefined) setTouched((t) => ({ ...t, [i]: true }));
-    if (patch.until !== undefined && i > 0) setNudged((n) => ({ ...n, [i - 1]: false }));
-    setStays((list) => {
-      const next = list.map((s, j) => (j === i ? { ...s, ...patch } : s));
-      if (patch.name !== undefined) {
-        const sId = rowStretch(i);
-        if (sId !== null) {
-          for (let j = 0; j < next.length; j++) {
-            if (j !== i && rowStretch(j) === sId && !touched[j]) next[j] = { ...next[j], name: patch.name };
-          }
-        }
-      }
-      return next;
+  function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (problem) {
+      setTried(true);
+      form.current?.querySelector<HTMLElement>(`[data-row="${rows[problem.row].key}"] input${problem.at === 'since' ? '[type=date]' : ''}`)?.focus();
+      return;
+    }
+    setConfig((c) => {
+      const next = gymHistory(c, settled);
+      // Answered: taken out, the same gym on both sides, a side without a name, or a day chosen on a workout.
+      // A date typed by hand stays open, so Gyms can offer the day it finds.
+      const answered = changes.filter((ch) => {
+        const i = rows.findIndex((r) => r.change === ch);
+        if (i < 0 || rows[i].picked) return true;
+        const [a, b] = [normTag(rows[i].name), normTag(rows[i - 1].name)];
+        return !a || !b || a === b;
+      });
+      const ignored = [
+        ...next.ignored,
+        ...openSuggestions(answered, next).map((s) => dismissKey(s.kind, s.date)),
+        ...rows.flatMap((r) => (r.picked && r.change ? [dismissKey('date', r.change.date)] : [])),
+      ];
+      const sample = demo && normTag(rows[1]?.name ?? '') && c.equipment.length === 0;
+      return { ...(sample ? sampleMachines(next, rows[1].name, rows[0].name) : next), ignored: [...new Set(ignored)] };
     });
+  }
+
+  const proof = (i: number) => {
+    const c = rows[i].change!;
+    return (
+      <div className="setup-proof" id="setup-proof">
+        {!only && <Evidence change={c} />}
+        <SplitLogbook
+          key={c.date}
+          change={c}
+          cutDate={rows[i].until ? nextDay(rows[i].until) : c.date}
+          before={side(i)}
+          after={side(i - 1)}
+          named={Boolean(normTag(rows[i - 1].name))}
+          onPick={(d) => start(i - 1, d, true)}
+        />
+        {!only && (
+          <button className="link" type="button" onClick={() => join(i)}>
+            I did not change gyms around {day(c.date)}
+          </button>
+        )}
+      </div>
+    );
   };
-
-  const nudge = (changeIdx: number, firstDayAtNew: string) => {
-    if (changeIdx + 1 < stays.length) {
-      setStays((list) => list.map((s, j) => (j === changeIdx + 1 ? { ...s, until: prevDay(firstDayAtNew) } : s)));
-      setNudged((n) => ({ ...n, [changeIdx]: firstDayAtNew !== changes[changeIdx]?.date }));
-    }
-  };
-
-  const problem = historyProblem(stays);
-  const started = stays.some((s) => normTag(s.name));
-  const earlier = changes.slice(stays.length - 1).map((c) => prevDay(c.date));
-  const start = problem ? null : firstDay(stays, earlier);
-  const oldest = stays.findLast((s) => normTag(s.name))?.name.trim();
-  const several = stays.slice(1).some((s) => normTag(s.name));
-  const shown = asked(changes);
-  const currentIdx = Math.min(activeChange, Math.max(0, changes.length - 1));
-
-  const heading =
-    changes.length === 0
-      ? 'Where do you train?'
-      : changes.length <= 2
-        ? `Did you change gyms around ${shown.map((c) => day(c.date)).join(' and ')}?`
-        : `Your machines changed ${changes.length} times`;
-
-  const logbook = (idx: number) => (
-    <SplitLogbook
-      key={changes[idx].date}
-      change={changes[idx]}
-      cutDate={stays[idx + 1]?.until ? nextDay(stays[idx + 1].until) : changes[idx].date}
-      before={side(idx + 1)}
-      after={side(idx)}
-      onPick={(d) => nudge(idx, d)}
-    />
-  );
+  const openRow = rows.findIndex((r) => r.change && r.change.date === open);
 
   return (
-    <section className={`setup${changes.length > 0 ? ' setup-found' : ''}`} aria-label="Set up">
-      <div className="setup-head">
-        <h2>{heading}</h2>
-        {timeline.length > 1 && (
-          <div className="setup-bar" aria-label="Detected gym timeline">
-            {timeline.map((seg) => (
-              <div key={seg.i} className="setup-bar-seg" style={{ ...fieldVars(seg.color), flexGrow: Math.max(1, seg.span.count) }}>
-                <strong>{seg.name}</strong>
-                <span>
-                  {seg.span.when} · {seg.span.count}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-        {changes.length === 0 && (
-          <div className="setup-why">
-            {mixed ? (
+    <section className="setup" aria-label="Set up">
+      <form ref={form} onSubmit={save} noValidate>
+        <div className="setup-head">
+          <h2>{found.length === 0 ? (last === 0 ? 'Where do you train?' : 'Where have you trained?') : found.length > 2 ? `Did you change gyms ${found.length} times?` : `Did you change gyms around ${around(found)}?`}</h2>
+          {only ? (
+            <Evidence change={found[0]} />
+          ) : mixed && found.length === 0 ? (
+            <p>
+              Your workouts jump between machines too often for date ranges. Name your main gym here, then tag other gyms in Hevy with <code>#gymname</code> or tie routines to a gym in Gyms.
+            </p>
+          ) : (
+            <p>{found.length === 0 ? 'Write its name and every workout goes there, new ones too.' : 'Write the name of each gym on its colour, and every workout finds its own.'}</p>
+          )}
+        </div>
+        <button className="setup-earlier" type="button" onClick={addEarlier}>
+          Add an earlier gym
+        </button>
+        <div className={`gymfields${wide ? ' is-row' : ''}`}>
+          {rows
+            .map((r, i) => {
+              const from = since(i) || null;
+              const to = r.until || null;
+              const undated = i < last && !from;
+              const inside = undated || (i > 0 && !to) ? [] : dates.filter((d) => (!from || d >= from) && (!to || d <= to));
+              const twin = r.stretch === null ? -1 : rows.findIndex((x, j) => j < i && x.stretch === r.stretch);
+              const count = workoutsIn(inside.length);
+              return (
+                <Fragment key={r.key}>
+                  {i < last && rows[i + 1].change && (
+                    <div className="seam">
+                      <button type="button" aria-expanded={open === rows[i + 1].change!.date} aria-controls={open === rows[i + 1].change!.date ? 'setup-proof' : undefined} onClick={() => setOpened(open === rows[i + 1].change!.date ? null : rows[i + 1].change!.date)}>
+                        Is {dayMonth(since(i) || rows[i + 1].change!.date)} right?
+                      </button>
+                    </div>
+                  )}
+                  {!wide && i < last && openRow === i + 1 && proof(i + 1)}
+                    <GymField
+                      row={r.key}
+                      label={label(i)}
+                      name={r.name}
+                      fallback={unnamed(i)}
+                      color={colors[i]}
+                      onName={(v) => rename(i, v)}
+                      focus={r.key === added}
+                      problem={tried && problem?.row === i ? problem : null}
+                      since={i < last ? { value: from ?? '', max: today, onChange: (v) => start(i, v) } : undefined}
+                      says={
+                        undated || (i > 0 && !to) ? null : i === last && to ? (
+                          <>
+                            {count}, <span className="nowrap">until {day(to)}</span>
+                          </>
+                        ) : last === 0 ? (
+                          `All ${count}`
+                        ) : (
+                          count
+                        )
+                      }
+                      note={
+                        !problem && !normTag(r.name) && inside.length > 0
+                          ? `Without a name, ${inside.length === 1 ? 'this workout stays' : `these ${count} stay`} without a gym.`
+                          : i > 0 && normTag(r.name) && normTag(r.name) === normTag(rows[i - 1].name)
+                            ? 'The same name on both sides, so there was no change.'
+                            : twin >= 0 && `Same machines as ${twin === 0 && !normTag(rows[0].name) ? 'the gym where you train now' : side(twin).name}, so probably the same gym.`
+                      }
+                      stay={{ dates: inside, from, to }}
+                    >
+                      {i === last && i > 0 && !r.change && (
+                        <button
+                          className="link"
+                          type="button"
+                          onClick={() => {
+                            setRows((list) => list.slice(0, -1));
+                            setTried(false);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </GymField>
+                </Fragment>
+              );
+            })
+            .reverse()}
+        </div>
+        <div className="setup-below">
+          <div className="setup-answer">
+            {demo && last > 0 && <p>Sample account: the names are filled in. Just press the button.</p>}
+            <div className="ask-row">
+              <button className="btn btn-primary" type="submit">
+                {several ? 'Split my history' : 'Save gym'}
+              </button>
+              {only && (
+                <button className="btn" type="button" onClick={() => join(rows.findIndex((r) => r.change))}>
+                  No, same gym
+                </button>
+              )}
+            </div>
+            {undo.length > 0 && (
               <p>
-                Your workouts jump between machines too often for date ranges. Name your main gym here, then tag other gyms in Hevy with <code>#gymname</code> or tie routines to a gym in Gyms.
+                {undo.length === 1 ? 'One change' : `${undo.length} changes`} taken out.{' '}
+                <button className="link" type="button" onClick={putBack}>
+                  Put it back
+                </button>
               </p>
-            ) : (
-              <p>Name your last gyms and every workout finds its own. New ones go to the first.</p>
             )}
           </div>
-        )}
-      </div>
-
-      <div className="setup-body">
-        <p>{demo ? 'Sample account: the names are filled in. Just press the button.' : changes.length > 0 ? 'Name your gyms below. Never moved? Fill in only the first one.' : 'Never moved? Fill in only the first one.'}</p>
-        <form
-          className="history"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (problem) return;
-            setConfig((c) => {
-              const next = gymHistory(c, stays, earlier);
-              const dismissed = several
-                ? changes.filter((_, idx) => (idx + 1 < stays.length && !normTag(stays[idx + 1].name)) || nudged[idx])
-                : changes;
-              const extraIgnored = [...openSuggestions(dismissed, next).map((s) => dismissKey(s.kind, s.date))];
-              for (let idx = 0; idx < changes.length; idx++) {
-                if (nudged[idx]) extraIgnored.push(dismissKey('date', changes[idx].date));
-              }
-              const ignored = [...new Set([...next.ignored, ...extraIgnored])];
-              return { ...(demo && normTag(stays[1]?.name ?? '') && c.equipment.length === 0 ? sampleMachines(next, stays[1].name, stays[0].name) : next), ignored };
-            });
-          }}
-        >
-          {stays.map((s, i) => {
-            const sId = rowStretch(i);
-            const isDetected = i <= changes.length && changes.length > 0;
-            const twin = sId === null ? -1 : stays.findIndex((_, k) => k < i && rowStretch(k) === sId);
-            const twinName = twin >= 0 && (stays[twin].name.trim() || (twin === 0 ? 'the gym where you train now' : 'the gym before'));
-            const span = spans[i];
-            const accent = colors[i];
-            return (
-              <fieldset key={i} className={accent ? 'stay-card' : undefined} style={accent ? ({ ['--stay' as string]: accent } as React.CSSProperties) : undefined}>
-                <legend>
-                  {accent && <span className="swatch" style={{ background: accent }} aria-hidden="true" />}
-                  {i === 0 ? 'Where you train now' : i === 1 ? 'The gym before' : i === 2 ? 'And before that' : 'Before that'}
-                </legend>
-                {span && changes.length > 0 && (
-                  <p className="small stay-meta">
-                    {span.when} · {span.count} {span.count === 1 ? 'workout' : 'workouts'}
-                  </p>
-                )}
-                <label>
-                  Gym name
-                  <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={i === 0 || isDetected ? 'Name this gym' : 'Optional'} autoComplete="off" />
-                </label>
-                {i > 0 && (
-                  <label>
-                    Last day there
-                    <input type="date" value={s.until} max={today} onChange={(e) => edit(i, { until: e.target.value })} />
-                  </label>
-                )}
-                {twinName && <p className="small history-note">Your weights match {twinName}, so it is probably the same gym.</p>}
-              </fieldset>
-            );
-          })}
-          <button className="link" type="button" onClick={() => setStays((l) => [...l, blank(l.length)])}>
-            Add an earlier gym
-          </button>
-          <button className="btn btn-primary" type="submit" disabled={problem !== null}>
-            {several ? 'Split my history' : 'Save gym'}
-          </button>
-          <p className="small" role="status">
-            {started && problem
-              ? problemText(problem)
-              : start
-                ? `${oldest} starts on ${day(start)}, the move found before it. Older workouts stay without a gym until you name one.`
-                : ''}
-          </p>
-        </form>
-      </div>
-
-      {changes.length > 0 && (
-        <div className="setup-log">
-          {changes.length > 1 && (
-            <div className="move-tabs" role="tablist" aria-label="Detected gym changes">
-              {changes.map((c, idx) => (
-                <button
-                  key={c.date}
-                  type="button"
-                  role="tab"
-                  aria-selected={currentIdx === idx}
-                  className={currentIdx === idx ? 'on' : undefined}
-                  onClick={() => setActiveChange(idx)}
-                >
-                  <span className="logbook-pair" aria-hidden="true">
-                    <span style={{ background: side(idx + 1).color }} />
-                    <span style={{ background: side(idx).color }} />
-                  </span>
-                  <span>{day(c.date)}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="setup-why">
-            <Evidence change={changes[currentIdx]} />
-          </div>
-          {logbook(currentIdx)}
+          {wide && openRow > 0 && proof(openRow)}
         </div>
-      )}
+      </form>
     </section>
   );
 }
@@ -324,7 +334,7 @@ const titleParts = (title: string): [string, string] => {
  * Real workouts around the cut on the fields of their gyms. Picking a row makes it the first workout at the new gym:
  * the new gym's field slides up or down to it. A visit has a third field, back at the usual gym.
  */
-function SplitLogbook({ change, cutDate, before, after, onPick }: { change: ChangeSuggestion; cutDate: string; before: Side; after: Side; onPick?: (date: string) => void }) {
+function SplitLogbook({ change, cutDate, before, after, named = true, onPick }: { change: ChangeSuggestion; cutDate: string; before: Side; after: Side; named?: boolean; onPick?: (date: string) => void }) {
   const { unit } = useApp().config;
   const group = useId();
   const body = useRef<HTMLTableSectionElement>(null);
@@ -387,7 +397,7 @@ function SplitLogbook({ change, cutDate, before, after, onPick }: { change: Chan
   return (
     <table className="logbook">
       <caption>
-        Best set of each workout ({unit}).{onPick && ' Wrong day? Tap another workout to move the cut.'}
+        Best set of each workout, in {unit}.{onPick && ` Wrong day? Tap your first workout at ${named ? after.name : 'the new gym'}.`}
       </caption>
       <thead>
         <tr>
@@ -475,6 +485,8 @@ function SuggestionCard({ s }: { s: ChangeSuggestion }) {
   const [name, setName] = useState(matchedTo?.name ?? (demo && s.kind === 'move' && !then ? 'New gym' : ''));
   /** Name of the gym before: only a move asks for it. */
   const [old, setOld] = useState(then?.name ?? (demo ? 'Old gym' : ''));
+  const [tried, setTried] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
 
   const add = (c: Config, ...keys: string[]): Config => ({ ...c, ignored: [...new Set([...c.ignored, ...keys])] });
   const dismiss = () => setConfig((c) => add(c, dismissKey(s.kind, s.date)));
@@ -483,32 +495,27 @@ function SuggestionCard({ s }: { s: ChangeSuggestion }) {
   const known = (n: string) => config.gyms.find((g) => normTag(g.name) === normTag(n));
   const before: Side =
     s.kind === 'move'
-      ? { name: old.trim() || UNNAMED[1], color: known(old)?.color ?? nextGymColor(config.gyms.map((g) => g.color)) }
+      ? { name: old.trim() || 'Gym before', color: known(old)?.color ?? nextGymColor(config.gyms.map((g) => g.color)) }
       : { name: matchedFrom?.name ?? gym('none').name, color: matchedFrom?.color ?? gym('none').color };
   const after: Side = {
-    name: name.trim() || (s.kind === 'move' ? UNNAMED[0] : 'Another gym'),
+    name: name.trim() || 'New gym',
     color: known(name)?.color ?? nextGymColor([...config.gyms.map((g) => g.color), before.color]),
   };
+  const others = (not: string) => config.gyms.filter((g) => normTag(g.name) !== normTag(not));
 
-  const gymInput = (label: string, { color }: Side, value: string, set: (v: string) => void) => (
-    <label>
-      <span>
-        <span className="swatch" style={{ background: color }} aria-hidden="true" />
-        {label}
-      </span>
-      <input value={value} onChange={(e) => set(e.target.value)} placeholder="Gym name" list="gym-names" autoComplete="off" />
-    </label>
-  );
-  const names = (
-    <datalist id="gym-names">
-      {config.gyms
-        .filter((g) => s.kind === 'move' || g.id !== matchedFrom?.id)
-        .map((g) => (
-          <option key={g.id} value={g.name} />
-        ))}
-    </datalist>
-  );
-  const valid = Boolean(normTag(name)) && normTag(name) !== normTag(matchedFrom?.name ?? '');
+  const missing = ((): { on: 'before' | 'after'; text: string } | null => {
+    if (s.kind === 'move' && !normTag(old)) return { on: 'before', text: 'Write the name of the gym before.' };
+    if (!normTag(name)) return { on: 'after', text: 'Write or choose its name.' };
+    if (normTag(name) === normTag(before.name)) return { on: 'after', text: 'Both sides have the same name. If you never left, say so below.' };
+    return null;
+  })();
+  const problem = (on: 'before' | 'after') => (tried && missing?.on === on ? { at: 'name' as const, text: missing.text } : null);
+  /** Runs an answer, or points at the name it lacks. */
+  const answer = (fn: () => void) => {
+    if (!missing) return fn();
+    setTried(true);
+    form.current?.querySelector<HTMLElement>(`[data-row="${missing.on}"] input`)?.focus();
+  };
 
   if (s.kind === 'date' && matchedFrom && matchedTo && s.currentStart) {
     const current = s.currentStart;
@@ -550,7 +557,7 @@ function SuggestionCard({ s }: { s: ChangeSuggestion }) {
           >
             Use {day(cutDate)}
           </button>
-          <button className="link" type="button" onClick={dismiss}>
+          <button className="btn" type="button" onClick={dismiss}>
             Keep {day(current)}
           </button>
         </div>
@@ -562,14 +569,14 @@ function SuggestionCard({ s }: { s: ChangeSuggestion }) {
     const fromStream = findings.workouts.filter((w) => w.gymKey === s.streamKey && w.date >= cutDate).map((w) => w.id);
     const recentIds = fromStream.length > 0 ? fromStream : s.workoutIds;
     const count = recentIds.length;
-    const apply = (asVisit: boolean) => {
-      if (!valid) return;
-      setConfig((c) => {
-        const { config: ensured, gym: target } = ensureGym(c, name);
-        const next = asVisit ? assignVisit(ensured, recentIds, target.id) : overridePrecedence(trainHereFrom(ensured, target.id, cutDate), workouts, cutDate, null, target.id);
-        return cutDate !== s.date ? add(next, dismissKey('recent', s.date), dismissKey('date', s.date)) : next;
-      });
-    };
+    const apply = (asVisit: boolean) =>
+      answer(() =>
+        setConfig((c) => {
+          const { config: ensured, gym: target } = ensureGym(c, name, after.color);
+          const next = asVisit ? assignVisit(ensured, recentIds, target.id) : overridePrecedence(trainHereFrom(ensured, target.id, cutDate), workouts, cutDate, null, target.id);
+          return cutDate !== s.date ? add(next, dismissKey('recent', s.date), dismissKey('date', s.date)) : next;
+        }),
+      );
     return (
       <Ask
         s={s}
@@ -578,125 +585,122 @@ function SuggestionCard({ s }: { s: ChangeSuggestion }) {
         before={before}
         after={after}
         onPick={setCutDate}
+        formRef={form}
+        onSubmit={() => apply(false)}
+        fields={
+          <GymField row="after" label={count === 1 ? 'You trained at' : 'You trained them at'} name={name} fallback="New gym" color={after.color} onName={setName} known={others(before.name)} problem={problem('after')} says={`${workoutsIn(count)}, since ${day(cutDate)}`} />
+        }
       >
-        <form
-          className="ask-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            apply(false);
-          }}
-        >
-          {gymInput('Which gym?', after, name, setName)}
-          {names}
-          <div className="ask-row ask-pair">
-            <button className="btn btn-primary" type="submit" disabled={!valid}>
-              I train here now
-            </button>
-            <button className="btn" type="button" disabled={!valid} onClick={() => apply(true)}>
-              Just a visit
-            </button>
-          </div>
-        </form>
-        <button className="link" type="button" onClick={dismiss}>
-          Same gym
-        </button>
+        <div className="ask-row">
+          <button className="btn btn-primary" type="submit">
+            I train here now
+          </button>
+          <button className="btn" type="button" onClick={() => apply(true)}>
+            Just a visit
+          </button>
+          <button className="btn" type="button" onClick={dismiss}>
+            No, same gym
+          </button>
+        </div>
       </Ask>
     );
   }
 
   if (s.kind === 'visit') {
     const span = s.date === s.toDate ? day(s.date) : `${day(s.date)} to ${day(s.toDate)}`;
-    return (
-      <Ask
-        s={s}
-        title={
-          matchedTo ? (
+    if (matchedTo)
+      return (
+        <Ask
+          s={s}
+          title={
             <>
               {span} looks like a workout at <span className="whole">{matchedTo.name}</span>
             </>
-          ) : (
-            `${span} looks like a visit to another gym`
-          )
-        }
-        cutDate={s.date}
-        before={before}
-        after={after}
-      >
-        {matchedTo ? (
+          }
+          cutDate={s.date}
+          before={before}
+          after={after}
+        >
           <div className="ask-row">
             <button className="btn btn-primary" type="button" onClick={() => setConfig((c) => assignVisit(c, s.workoutIds, matchedTo.id))}>
               Put it at {matchedTo.name}
             </button>
-            <button className="link" type="button" onClick={dismiss}>
+            <button className="btn" type="button" onClick={dismiss}>
               Keep at {matchedFrom ? matchedFrom.name : 'the same gym'}
             </button>
           </div>
-        ) : (
-          <>
-            <form
-              className="ask-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!valid) return;
-                setConfig((c) => {
-                  const { config: next, gym: target } = ensureGym(c, name);
-                  return assignVisit(next, s.workoutIds, target.id);
-                });
-              }}
-            >
-              {gymInput('Which gym was it?', after, name, setName)}
-              {names}
-              <button className="btn btn-primary" type="submit" disabled={!valid}>
-                Assign visit
-              </button>
-            </form>
-            <button className="link" type="button" onClick={dismiss}>
-              No, same gym
-            </button>
-          </>
-        )}
+        </Ask>
+      );
+    return (
+      <Ask
+        s={s}
+        title={`${span} looks like a visit to another gym`}
+        cutDate={s.date}
+        before={before}
+        after={after}
+        formRef={form}
+        onSubmit={() =>
+          answer(() =>
+            setConfig((c) => {
+              const { config: next, gym: target } = ensureGym(c, name, after.color);
+              return assignVisit(next, s.workoutIds, target.id);
+            }),
+          )
+        }
+        fields={<GymField row="after" label="You trained at" name={name} fallback="New gym" color={after.color} onName={setName} known={others(before.name)} problem={problem('after')} says={`${workoutsIn(s.workoutIds.length)}, ${span}`} />}
+      >
+        <div className="ask-row">
+          <button className="btn btn-primary" type="submit">
+            Save the visit
+          </button>
+          <button className="btn" type="button" onClick={dismiss}>
+            No, same gym
+          </button>
+        </div>
       </Ask>
     );
   }
 
-  const same = Boolean(normTag(old)) && normTag(old) === normTag(name);
-  const ready = Boolean(normTag(old)) && Boolean(normTag(name)) && !same;
   return (
-    <Ask s={s} title={`Did you change gyms around ${day(s.date)}?`} cutDate={cutDate} before={before} after={after} onPick={setCutDate}>
-      <form
-        className="ask-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!ready) return;
+    <Ask
+      s={s}
+      title={`Did you change gyms around ${day(s.date)}?`}
+      cutDate={cutDate}
+      before={before}
+      after={after}
+      onPick={setCutDate}
+      formRef={form}
+      onSubmit={() =>
+        answer(() =>
           setConfig((c) => {
-            let next = splitAt(c, cutDate, old, name);
+            let next = splitAt(ensureGym(c, old, before.color).config, cutDate, old, name);
             const afterGym = next.gyms.find((g) => normTag(g.name) === normTag(name));
             if (afterGym) next = overridePrecedence(next, workouts, cutDate, null, afterGym.id);
             if (cutDate !== s.date) next = add(next, dismissKey(s.kind, s.date), dismissKey('date', s.date));
             return demo && c.equipment.length === 0 ? sampleMachines(next, old, name) : next;
-          });
-        }}
-      >
-        {gymInput(`Until ${day(prevDay(cutDate))}`, before, old, setOld)}
-        {gymInput(`From ${day(cutDate)}`, after, name, setName)}
-        {names}
-        <button className="btn btn-primary" type="submit" disabled={!ready}>
+          }),
+        )
+      }
+      fields={
+        <>
+          <GymField row="before" label="Before, you trained at" name={old} fallback="Gym before" color={before.color} onName={setOld} known={others(name)} problem={problem('before')} says={`Until ${day(prevDay(cutDate))}`} />
+          <GymField row="after" label="Then you moved to" name={name} fallback="New gym" color={after.color} onName={setName} known={others(old)} problem={problem('after')} since={{ value: cutDate, onChange: (d) => setCutDate(d || s.date) }} />
+        </>
+      }
+    >
+      <div className="ask-row">
+        <button className="btn btn-primary" type="submit">
           Split my history
         </button>
-        {same && (
-          <p className="small" role="status">
-            Use two different names.
-          </p>
-        )}
-      </form>
-      <button className="link" type="button" onClick={dismiss}>
-        No, I stayed at the same gym
-      </button>
+        <button className="btn" type="button" onClick={dismiss}>
+          No, same gym
+        </button>
+      </div>
     </Ask>
   );
 }
 
-/** A question, its proof and its answers, in the same places for the four kinds of suggestion. */
+/** A question, the gyms it is about, its answers and its proof, in the same places for the four kinds of suggestion. */
 function Ask({
   s,
   title,
@@ -704,6 +708,9 @@ function Ask({
   before,
   after,
   onPick,
+  fields,
+  formRef,
+  onSubmit,
   children,
 }: {
   s: ChangeSuggestion;
@@ -712,34 +719,48 @@ function Ask({
   before: Side;
   after: Side;
   onPick?: (date: string) => void;
+  fields?: React.ReactNode;
+  formRef?: React.Ref<HTMLFormElement>;
+  onSubmit?: () => void;
   children: React.ReactNode;
 }) {
+  const wide = useSideBySide(2);
   // The logbook already shows the machines that changed most: only the others are listed.
   const shown = new Set(s.logbook.rows.length > 0 ? s.logbook.columns.map((c) => c.templateId) : []);
   const others = s.exercises.filter((e) => !shown.has(e.templateId)).slice(0, 4);
   return (
-    <section className="suggest setup-found" aria-label="Gym change">
-      <div className="setup-head">
-        <h2>{title}</h2>
-        <div className="setup-why">
+    <section className="suggest" aria-label="Gym change">
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit?.();
+        }}
+      >
+        <div className="setup-head">
+          <h2>{title}</h2>
           <Evidence change={s} />
         </div>
-      </div>
-      <div className="setup-log">
-        <SplitLogbook change={s} cutDate={cutDate} before={before} after={after} onPick={onPick} />
-        {others.length > 0 && (
-          <p className="small shifts">
-            {shown.size > 0 ? 'Also changed: ' : 'Changed: '}
-            {others.map((e, i) => (
-              <Fragment key={e.templateId}>
-                {i > 0 && ', '}
-                <a href={href('exercise', e.templateId)}>{e.title}</a> <strong className="nowrap">{signed(e.ratio - 1)}</strong>
-              </Fragment>
-            ))}
-          </p>
-        )}
-      </div>
-      <div className="setup-body">{children}</div>
+        {fields && <div className={`gymfields${wide ? ' is-row' : ''}`}>{fields}</div>}
+        <div className="setup-below">
+          <div className="setup-answer">{children}</div>
+          <div className="setup-proof">
+            <SplitLogbook change={s} cutDate={cutDate} before={before} after={after} named={after.name !== 'New gym'} onPick={onPick} />
+            {others.length > 0 && (
+              <p className="small shifts">
+                {shown.size > 0 ? 'Also changed: ' : 'Changed: '}
+                {others.map((e, i) => (
+                  <Fragment key={e.templateId}>
+                    {i > 0 && ', '}
+                    <a href={href('exercise', e.templateId)}>{e.title}</a> <strong className="nowrap">{signed(e.ratio - 1)}</strong>
+                  </Fragment>
+                ))}
+              </p>
+            )}
+          </div>
+        </div>
+      </form>
     </section>
   );
 }
@@ -751,7 +772,7 @@ const signed = (x: number): string => {
 };
 
 /** Plain-English summary of why True PR asks, built directly from the fitted shifts. */
-function Evidence({ change, on = false }: { change: ChangeSuggestion; on?: boolean }) {
+function Evidence({ change }: { change: ChangeSuggestion }) {
   const list = change.exercises;
   const n = list.length;
   const total = Math.max(n, change.totalMachines);
@@ -791,7 +812,6 @@ function Evidence({ change, on = false }: { change: ChangeSuggestion; on?: boole
   const wide = change.kind !== 'visit' && change.window[0] !== change.window[1];
   return (
     <p>
-      {on && `${day(change.date)}: `}
       {countText}
       {countText && '. '}
       {control}

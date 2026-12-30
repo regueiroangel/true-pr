@@ -386,6 +386,14 @@ select {
   min-width: 0;
   width: 100%;
 }
+/* The same arrow on every list, with as much room as the one of the gyms. */
+select:not(.gymselect) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 40px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23000' stroke-width='2.5'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") right 14px center no-repeat, #fff;
+  text-overflow: ellipsis;
+}
 /* Safari on iPhone draws its own date field, wider than its column and with the date centred. */
 input[type='date'] {
   -webkit-appearance: none;
@@ -665,152 +673,277 @@ label.check input {
   --soft: #c9cdd2;
   margin: 0 calc(var(--gutter) * -1) 48px;
   padding: clamp(28px, 3.6vw, 48px) var(--gutter);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 32px 64px;
-  align-items: start;
-}
-/* With a change found: heading + timeline across the top, gym inputs on the left (top on phones), proof logbook on the right. */
-.setup-found {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 28px 56px;
-}
-.setup-found > .setup-head {
-  grid-column: 1 / -1;
-}
-.setup-bar {
-  display: flex;
-  width: 100%;
-  min-height: 54px;
-  gap: 2px;
-}
-.setup-bar-seg {
-  background: var(--gym);
-  color: var(--ink);
-  padding: 8px 12px;
-  flex-basis: 0;
-  min-width: 84px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  transition: background-color 0.32s var(--ease);
-}
-.setup-bar-seg strong {
-  font-size: 1rem;
-  font-weight: 800;
-  line-height: 1.1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.setup-bar-seg span {
-  font-size: 0.8125rem;
-  line-height: 1.1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.stay-card {
-  border-left: 5px solid var(--stay) !important;
-  padding: 14px 16px 16px !important;
-  background: #141619;
-}
-.stay-card legend {
-  float: left;
-  grid-column: 1 / -1;
-  width: 100%;
-  margin: 0 0 2px;
-}
-.stay-meta {
-  grid-column: 1 / -1;
-  color: var(--soft);
-  margin: 0 0 6px;
-}
-.move-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.move-tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 6px 14px;
-  border: 2px solid #5a5f66;
-  border-radius: 99px;
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-.move-tabs button.on {
-  border-color: #fff;
-  background: #fff;
-  color: #000;
-}
-.color-pick {
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-.color-pick legend {
-  padding: 0;
-  margin-bottom: 8px;
-  font-weight: 650;
-}
-.color-dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.color-dot {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 2px solid var(--ink);
-  border-radius: 0;
-  cursor: pointer;
-}
-.color-dot[aria-pressed='true'] {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-.setup input:not([type='radio']),
-.suggest input:not([type='radio']) {
-  height: 46px;
-  border-color: #fff;
 }
 .setup-head,
-.setup-log,
-.setup-body,
-.setup-why {
+.setup-answer,
+.setup-proof {
   display: grid;
   gap: 18px;
   align-content: start;
+  justify-items: start;
   min-width: 0;
 }
-.setup-found > .setup-head {
-  column-gap: 64px;
-}
-.setup-body {
-  gap: 24px;
-  justify-items: start;
-}
 .setup-head h2 {
-  font-size: clamp(1.75rem, 3.6vw, 3.25rem);
+  font-size: clamp(1.75rem, 4vw, 3.5rem);
 }
 .setup-head p,
-.setup-body p {
-  max-width: 60ch;
+.setup-answer p {
+  max-width: 68ch;
   text-wrap: pretty;
 }
 .setup .link,
 .suggest .link {
   min-height: 44px;
+}
+.setup-earlier {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+/* A plus on a plate. */
+.setup-earlier::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background:
+    linear-gradient(#000 0 0) center / 12px 2px no-repeat,
+    linear-gradient(#000 0 0) center / 2px 12px no-repeat,
+    #fff;
+}
+.setup-earlier:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* What to answer on the left, why it is asked on the right. */
+.setup-below {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 32px 64px;
+  align-items: start;
+  margin-top: 44px;
+}
+.setup .btn,
+.suggest .btn {
+  min-height: 52px;
+  padding-inline: 26px;
+}
+
+/*
+  The gyms of a history, oldest first, as fields that touch: the seam between two is the day of the move.
+  Each has its name written on it and a black line per workout.
+*/
+.gymfields {
+  display: flex;
+  flex-direction: column;
+  margin: 8px calc(var(--gutter) * -1) 0;
+}
+.suggest .gymfields {
+  margin-top: 28px;
+}
+.gymfields.is-row {
+  flex-direction: row;
+}
+.gymfield {
+  background: var(--gym);
+  color: var(--ink);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  transition: background-color 0.32s var(--ease), flex-grow 0.32s var(--ease);
+}
+.gymfield-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-content: start;
+  padding: 26px var(--gutter) 20px;
+}
+/* Room for the question that sits on the seam. */
+.gymfields:not(.is-row) > .seam + .gymfield > .gymfield-ask {
+  padding-top: 38px;
+}
+.is-row .gymfield {
+  flex: 1 1 0;
+  min-width: 272px;
+}
+.is-row .gymfield-ask {
+  flex: 1;
+  padding: 26px 24px 28px;
+}
+.is-row .gymfield:first-child > .gymfield-ask {
+  padding-left: var(--gutter);
+}
+.is-row .gymfield:last-child > .gymfield-ask {
+  padding-right: var(--gutter);
+}
+.gymfield-name {
+  gap: 10px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.gymfield input {
+  border-color: #000;
+}
+.gymfield input:focus-visible,
+.gymfield button:focus-visible {
+  outline-color: var(--ink);
+}
+.gymfield-name input {
+  height: 64px;
+  max-width: 560px;
+  padding: 0 16px;
+  font-size: 1.75rem;
+  font-weight: 850;
+  font-stretch: 112%;
+  letter-spacing: -0.03em;
+}
+/* A name to write is light; a name written carries weight. */
+.gymfield-name input::placeholder {
+  font-weight: 400;
+  font-stretch: 100%;
+  letter-spacing: -0.01em;
+}
+.gymfield-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 46px;
+}
+.gymfield-when label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gymfield-when input {
+  width: 164px;
+}
+.gymfield-note {
+  max-width: 44ch;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.gymfield .link {
+  justify-self: start;
+}
+/* What is missing, on black so it reads on any colour. */
+.plate-note {
+  justify-self: start;
+  padding: 8px 12px;
+  background: #000;
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.gymfield-known {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gymfield-known button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.gymfield-known .swatch {
+  translate: none;
+}
+.gymfield-known button:hover,
+.gymfield-known button[aria-pressed='true'] {
+  background: #000;
+  color: #fff;
+}
+.ticks {
+  display: block;
+  width: 100%;
+  height: 26px;
+}
+.is-row .ticks {
+  height: 92px;
+}
+.ticks line {
+  stroke: #000;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The seam, and the question about its day: it sits on both fields. */
+.seam {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 0px;
+}
+.seam button {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 18px;
+  border: 2px solid #000;
+  border-radius: 99px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.is-row .seam button {
+  left: 0;
+  top: auto;
+  bottom: 0;
+  translate: -50% 50%;
+}
+.seam button::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.2s var(--ease);
+}
+.seam button[aria-expanded='true'] {
+  background: #000;
+  color: #fff;
+  border-color: #fff;
+}
+.seam button[aria-expanded='true']::after {
+  transform: translateY(3px) rotate(225deg);
+}
+.seam button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.seam button:focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 3px #000;
+}
+/* One under another, the proof opens between its two gyms. */
+.gymfields > .setup-proof {
+  padding: 42px var(--gutter) 24px;
 }
 
 /* The last workout, on the field of the gym where it happened. */
@@ -838,9 +971,8 @@ label.check input {
 }
 .latest .gymselect {
   width: auto;
+  min-width: 190px;
   max-width: 100%;
-  border: 2px solid #000;
-  background: #fff;
 }
 .latest-records {
   list-style: none;
@@ -1397,8 +1529,12 @@ th {
 .gymcard > .row {
   margin-top: auto;
 }
-.gymcard .btn:hover {
+.gymcard .btn:hover,
+.gymcard .btn-primary {
   color: var(--gym);
+}
+.gymcard .btn-primary:hover {
+  color: var(--ink);
 }
 .gymcard th,
 .gymcard td {
@@ -1406,6 +1542,55 @@ th {
 }
 .gymcard td {
   border-bottom-width: 1px;
+}
+
+/* Colours to choose from: plates in a rack, kept apart from the card by a black edge because the card wears the one chosen. */
+.color-pick {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.color-pick legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 650;
+}
+.plates {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  max-width: 420px;
+  border: 2px solid #000;
+}
+.plates label {
+  display: grid;
+  aspect-ratio: 1;
+  background: var(--gym);
+  color: var(--ink);
+}
+.plates input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.plates input:hover {
+  background: radial-gradient(circle, transparent 22%, var(--ink) 24% 30%, transparent 32%);
+}
+.plates input:checked {
+  background: radial-gradient(circle, transparent 9%, var(--ink) 11% 42%, transparent 44%);
+}
+.plates input:focus-visible {
+  outline-offset: -5px;
+}
+.color-pick p {
+  margin-top: 8px;
 }
 
 /* Where: the history as one picture */
@@ -1458,66 +1643,12 @@ th {
 .suggest {
   margin: -24px calc(var(--gutter) * -1) 64px;
 }
-.ask-form {
-  display: grid;
-  gap: 18px;
-  justify-items: start;
-  width: 100%;
-  max-width: 420px;
-}
-.ask-form label,
-.ask-form label input {
-  width: 100%;
-}
 .ask-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 20px;
+  gap: 12px;
   align-items: center;
 }
-.ask-pair {
-  gap: 10px;
-}
-.history {
-  display: grid;
-  gap: 20px;
-  justify-items: start;
-  width: 100%;
-}
-.history fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 300px) minmax(0, 200px);
-  gap: 8px 16px;
-  align-items: end;
-}
-.history legend {
-  padding: 0;
-  margin-bottom: 8px;
-  font-size: 1.15rem;
-  font-weight: 750;
-}
-.history .swatch,
-.ask-form .swatch {
-  display: inline-block;
-  margin-right: 9px;
-  transition: background-color 0.32s var(--ease);
-}
-.history p:empty {
-  display: none;
-}
-.history .link {
-  margin-block: -8px;
-}
-.history-note {
-  grid-column: 1 / -1;
-  color: var(--soft);
-}
-
 /* The logbook: real workouts on the fields of their gyms. The seam is the day of the move. */
 .logbook {
   table-layout: fixed;
@@ -1655,53 +1786,6 @@ th {
 .logbook-row:has(input:focus-visible) input {
   outline: 0;
 }
-.logbook-more {
-  border-top: 1px solid #5a5f66;
-}
-.logbook-more + .logbook-more {
-  margin-top: -18px;
-}
-.logbook-more summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  font-weight: 650;
-  list-style: none;
-  cursor: pointer;
-}
-.logbook-more summary::-webkit-details-marker {
-  display: none;
-}
-.logbook-more summary::after {
-  content: '+';
-  margin-left: auto;
-  font-size: 1.5rem;
-  font-weight: 500;
-  line-height: 1;
-}
-.logbook-more[open] summary::after {
-  content: '−';
-}
-.logbook-more summary:hover > span:last-child {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.logbook-more > p {
-  margin: 4px 0 18px;
-  max-width: 60ch;
-}
-.logbook-more > .logbook {
-  margin-bottom: 18px;
-}
-.logbook-pair {
-  display: flex;
-  flex: none;
-}
-.logbook-pair span {
-  width: 14px;
-  height: 14px;
-}
 .shifts {
   color: var(--soft);
 }
@@ -1790,6 +1874,10 @@ code {
 .rule .btn {
   min-height: 46px;
 }
+.rule select,
+.rule input {
+  height: 46px;
+}
 .rule .btn-danger {
   color: var(--ink);
   border-color: var(--ink);
@@ -1806,11 +1894,81 @@ code {
 .wtable {
   max-width: 860px;
 }
+/*
+  A choice of gym: a plate on a block of its colour, beside its name. The block is set off by a black line, so yellow and
+  pink read as clearly as blue, on white and on the field of the same gym.
+*/
 .gymselect {
-  border-width: 0 0 0 14px;
-  border-color: var(--gym);
-  background: var(--wash);
+  -webkit-appearance: none;
+  appearance: none;
   min-width: 190px;
+  padding: 8px 40px 8px 54px;
+  border: 2px solid #000;
+  background:
+    radial-gradient(circle at 20px 50%, transparent 2.5px, var(--now-ink) 3.25px 8.5px, transparent 9.25px),
+    linear-gradient(90deg, var(--now) 40px, #000 40px 42px, transparent 42px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23000' stroke-width='2.5'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") right 14px center no-repeat,
+    #fff;
+  font-weight: 650;
+  line-height: 26px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.gymselect option {
+  background: var(--gym);
+  color: var(--ink);
+  font-weight: 650;
+}
+/* Browsers that let a page draw the list: each gym is a field, and a plate marks the one chosen. */
+@supports (appearance: base-select) {
+  .gymselect,
+  .gymselect::picker(select) {
+    appearance: base-select;
+  }
+  /* A name that does not fit goes on below: cut short, two gyms of the same chain would read the same. */
+  .gymselect {
+    display: block;
+    padding-block: 10px;
+    line-height: 22px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .gymselect::picker-icon {
+    display: none;
+  }
+  .gymselect::picker(select) {
+    margin: 4px 0;
+    padding: 0;
+    border: 2px solid #000;
+    border-radius: 0;
+    background: #fff;
+    min-width: max(anchor-size(width), 220px);
+    max-width: calc(100vw - 24px);
+  }
+  .gymselect option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 50px;
+    padding: 8px 16px;
+    cursor: pointer;
+  }
+  .gymselect option::checkmark {
+    content: '';
+    order: 1;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle, transparent 3px, var(--ink) 3.75px);
+  }
+  .gymselect option:hover,
+  .gymselect option:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: -6px;
+  }
 }
 
 /* Compare */
@@ -2317,9 +2475,7 @@ code {
   }
   .steps,
   .promise,
-  .setup,
-  .setup-found,
-  .setup-found > .setup-head,
+  .setup-below,
   .latest,
   .page-head,
   .verdict-big,
@@ -2372,14 +2528,6 @@ code {
 }
 
 @media (max-width: 680px) {
-  .setup-bar {
-    margin-inline: calc(var(--gutter) * -1);
-    width: calc(100% + var(--gutter) * 2);
-  }
-  .setup-bar-seg {
-    padding: 8px 10px;
-    min-width: 64px;
-  }
   .strip-line {
     stroke-width: 1.5;
   }
@@ -2426,54 +2574,58 @@ code {
     order: 2;
     justify-self: start;
   }
+  .wtable th,
   .wtable td {
     padding-right: 10px;
   }
+  .wtable td:first-child {
+    font-size: 0.9375rem;
+  }
+  .wtable th:nth-child(3),
+  .wtable td:nth-child(3) {
+    width: 148px;
+    padding-right: 0;
+  }
+  /* Two lists share a row, or one shares it with a workout: narrower letters and edges before a broken name. */
+  select:not(.gymselect) {
+    padding-inline: 12px 30px;
+    background-position: right 10px center;
+    font-stretch: 88%;
+  }
   .gymselect {
     min-width: 0;
-    padding: 8px;
+    padding-inline: 35px 21px;
+    font-stretch: 88%;
+    background-size: 28px 100%, 100% 100%, 9px 6px;
+    background-image:
+      radial-gradient(circle at 13px 50%, transparent 2.25px, var(--now-ink) 3px 7px, transparent 7.75px),
+      linear-gradient(90deg, var(--now) 26px, #000 26px 28px, transparent 28px),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23000' stroke-width='2.5'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E");
+    background-position: 0 0, 0 0, right 7px center;
+    background-repeat: no-repeat;
   }
   .setup,
   .suggest {
-    gap: 24px;
-    padding-block: 24px 32px;
+    padding-block: 26px 36px;
   }
   .setup-head {
     gap: 12px;
   }
-  /* A name and its last day share a line, so the button is close. */
-  .history fieldset {
-    grid-template-columns: minmax(0, 1fr) 148px;
-    column-gap: 8px;
+  .setup-earlier {
+    margin-top: 10px;
   }
-  .history fieldset > label:only-of-type {
-    grid-column: 1 / -1;
+  .gymfields {
+    margin-top: 4px;
   }
-  .history input[type='date'] {
-    padding-inline: 10px 6px;
-  }
-  .setup-body .btn {
-    width: 100%;
-  }
-  .setup-body .link {
-    width: 100%;
-    text-align: center;
-  }
-  .history .link {
-    width: auto;
-  }
-  .ask-form {
-    max-width: none;
+  .gymfield-name input {
+    height: 58px;
+    font-size: 1.5rem;
   }
   .ask-row {
     width: 100%;
   }
-  .ask-pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .ask-pair .btn {
-    padding-inline: 8px;
+  .setup-below .btn {
+    flex: 1 1 auto;
   }
   /* The fields reach both edges of the screen, as everywhere else. */
   .logbook {
@@ -2502,9 +2654,6 @@ code {
   }
   .logbook .logbook-date:first-child {
     width: 70px;
-  }
-  .logbook-more summary {
-    font-size: 1rem;
   }
   .bar {
     font-size: 0.9375rem;
@@ -2554,7 +2703,8 @@ code {
   .gymindex-side,
   .logbook tbody tr,
   .logbook tbody tr > :first-child::before,
-  .logbook-pair span,
+  .gymfield,
+  .plates label,
   .field,
   .gymcard,
   .latest,

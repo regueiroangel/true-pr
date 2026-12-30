@@ -13,10 +13,10 @@ export const prevDay = (ymd: string): string => addDays(ymd, -1);
 export const nextDay = (ymd: string): string => addDays(ymd, 1);
 
 /** The gym with this name (accents, case and spaces ignored), created if it does not exist. */
-export function ensureGym(c: Config, name: string): { config: Config; gym: Gym } {
+export function ensureGym(c: Config, name: string, color = nextGymColor(c.gyms.map((g) => g.color))): { config: Config; gym: Gym } {
   const existing = c.gyms.find((g) => g.name === name.trim()) ?? c.gyms.find((g) => normTag(g.name) === normTag(name));
   if (existing) return { config: c, gym: existing };
-  const gym: Gym = { id: newId('gym'), name: name.trim(), color: nextGymColor(c.gyms.map((g) => g.color)) };
+  const gym: Gym = { id: newId('gym'), name: name.trim(), color };
   return { config: { ...c, gyms: [...c.gyms, gym] }, gym };
 }
 
@@ -32,6 +32,10 @@ export function oneGym(c: Config, name: string, now = Date.now()): Config {
 export interface Stay {
   name: string;
   until: string;
+  /** First day there, when it is not the day after the gym before: a stretch in between has no name. See `settle`. */
+  from?: string;
+  /** The colour it was shown in, so a gym is saved as the person saw it. */
+  color?: string;
 }
 
 /** The rows with a name. The first row is the gym of today, so it stays even when empty. */
@@ -45,11 +49,27 @@ export function historyProblem(stays: Stay[]): HistoryProblem | null {
   if (!normTag(list[0]?.name ?? '')) return { kind: 'now' };
   for (let i = 1; i < list.length; i++) {
     const { name, until } = list[i];
-    if (normTag(name) === normTag(list[i - 1].name)) return { kind: 'same', name };
+    if (normTag(name) === normTag(list[i - 1].name) && !list[i - 1].from) return { kind: 'same', name };
     if (!until) return { kind: 'date', name };
     if (i > 1 && until >= list[i - 1].until) return { kind: 'order', name, after: list[i - 1].name };
   }
   return null;
+}
+
+/**
+ * Rows as someone left them, latest first, made ready to save. The same gym on both sides of a day is one stay: there
+ * was no move. A row with a last day but no name keeps its days without a gym, so the gym after it starts the day after.
+ */
+export function settle(stays: Stay[]): Stay[] {
+  const out: Stay[] = [];
+  for (const s of stays) {
+    const later = out[out.length - 1];
+    if (!later || !normTag(s.name) || normTag(s.name) !== normTag(later.name)) out.push(s);
+  }
+  return out.map((s, i) => {
+    const before = out[i + 1];
+    return normTag(s.name) && before?.until && !normTag(before.name) ? { ...s, from: nextDay(before.until) } : s;
+  });
 }
 
 /**
@@ -70,9 +90,9 @@ export function gymHistory(c: Config, stays: Stay[], earlier: string[] = [], now
   let from = firstDay(stays, earlier);
   const list = named(stays);
   for (let i = list.length - 1; i >= 0; i--) {
-    const { config, gym } = ensureGym(next, list[i].name);
+    const { config, gym } = ensureGym(next, list[i].name, list[i].color);
     const to = i === 0 ? null : list[i].until;
-    next = { ...config, rules: [...config.rules, rule(gym.id, from, to, now)] };
+    next = { ...config, rules: [...config.rules, rule(gym.id, list[i].from ?? from, to, now)] };
     if (to) from = nextDay(to);
   }
   return next;

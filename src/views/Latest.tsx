@@ -28,7 +28,7 @@ export function Latest() {
         </p>
         <h2>{w.title}</h2>
         <GymSelect w={w} id="latest-gym" label="Gym of the last workout" />
-        <p className="small">{reason(a)}. Change it here if it is wrong.</p>
+        <p className="small">{reason(a)}. Wrong gym? Choose another here.</p>
       </div>
       {records.length > 0 ? (
         <ul className="latest-records">

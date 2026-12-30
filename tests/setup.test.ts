@@ -3,7 +3,8 @@ import { assignWorkout } from '../src/lib/assign';
 import { suggestEquipmentChanges, suggestMerges } from '../src/lib/insights';
 import { demoWorkouts, DEMO_CHANGE_DATE } from '../src/lib/demo';
 import { flattenSets, recordsIn, summarizeExercises } from '../src/lib/records';
-import { assignVisit, currentGym, firstDay, gymHistory, historyProblem, keepSeparate, mergeExercise, moveBoundary, oneGym, overridePrecedence, splitAt, trainHereFrom, trainHereNow } from '../src/lib/setup';
+import { assignVisit, currentGym, firstDay, gymHistory, historyProblem, keepSeparate, mergeExercise, moveBoundary, oneGym, overridePrecedence, settle, splitAt, trainHereFrom, trainHereNow } from '../src/lib/setup';
+import { GYM_COLORS } from '../src/lib/ids';
 import { parseConfig } from '../src/lib/storage';
 import { emptyConfig } from '../src/lib/types';
 import { set, workout } from './fixtures/synthetic';
@@ -48,6 +49,34 @@ describe('one-tap setup', () => {
     expect(gymOn(gymHistory(emptyConfig(), three, ['2025-10-31']), '2025-10-31')).toBeUndefined();
     // Always the same gym.
     expect(firstDay([stays[0], { name: '', until: '2026-02-28' }], ['2025-10-31'])).toBeNull();
+  });
+  it('the first three gyms are blue, red and yellow', () => {
+    expect(GYM_COLORS.slice(0, 5)).toEqual(['#1F4BFF', '#DE2A17', '#FFC21A', '#007F55', '#FF9EC7']);
+    const c = gymHistory(emptyConfig(), [{ name: 'C', until: '' }, { name: 'B', until: '2026-09-07' }, { name: 'A', until: '2026-02-28' }]);
+    expect(c.gyms.map((g) => [g.name, g.color])).toEqual([['A', '#1F4BFF'], ['B', '#DE2A17'], ['C', '#FFC21A']]);
+  });
+  it('a gym is saved in the colour it was shown in', () => {
+    const c = gymHistory(emptyConfig(), settle([{ name: 'C', until: '', color: '#FFC21A' }, { name: 'B', until: '2026-09-07', color: '#DE2A17' }, { name: '', until: '2026-02-28', color: '#1F4BFF' }]));
+    expect(c.gyms.map((g) => g.color)).toEqual(['#DE2A17', '#FFC21A']);
+  });
+  it('a found stretch without a name stays without a gym, wherever it is', () => {
+    const at = ['2026-02-28', '2026-03-01', '2026-09-07', '2026-09-08'];
+    const middle = settle([{ name: 'C', until: '' }, { name: '', until: '2026-09-07' }, { name: 'A', until: '2026-02-28' }]);
+    expect(historyProblem(middle)).toBeNull();
+    expect(at.map((d) => gymOn(gymHistory(emptyConfig(), middle), d))).toEqual(['A', undefined, undefined, 'C']);
+    const onlyNow = settle([{ name: 'C', until: '' }, { name: '', until: '2026-09-07' }, { name: '', until: '2026-02-28' }]);
+    expect(at.map((d) => gymOn(gymHistory(emptyConfig(), onlyNow), d))).toEqual([undefined, undefined, undefined, 'C']);
+    // Back at the same gym after a stretch nobody named.
+    const back = settle([{ name: 'A', until: '' }, { name: '', until: '2026-09-07' }, { name: 'A', until: '2026-02-28' }]);
+    expect(historyProblem(back)).toBeNull();
+    expect(at.map((d) => gymOn(gymHistory(emptyConfig(), back), d))).toEqual(['A', undefined, undefined, 'A']);
+    // Added by hand, and left empty: it does not count.
+    expect(gymOn(gymHistory(emptyConfig(), settle([{ name: 'C', until: '' }, { name: '', until: '' }])), '2020-01-01')).toBe('C');
+  });
+  it('the same name on both sides of a day means there was no move', () => {
+    const c = gymHistory(emptyConfig(), settle([{ name: 'B', until: '' }, { name: 'b ', until: '2026-09-07' }, { name: 'A', until: '2026-02-28' }]));
+    expect(c.gyms.map((g) => g.name)).toEqual(['A', 'B']);
+    expect(c.rules.map((r) => [r.from, r.to])).toEqual([[null, '2026-02-28'], ['2026-03-01', null]]);
   });
   it('says what is missing in a list of gyms', () => {
     const now = { name: 'B', until: '' };

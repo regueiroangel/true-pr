@@ -1,8 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { connect, history, pretendHevy, reopen, split, workout } from './hevy';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('link', { name }).click();
+
+/** Shows the workouts around the change found. They are already there where the screen has room for them. */
+const openProof = async (page: Page) => {
+  const question = page.getByRole('button', { name: /^Is \d+ \w+ right\?$/ });
+  if ((await question.getAttribute('aria-expanded')) !== 'true') await question.click();
+  await expect(page.locator('.logbook')).toBeVisible();
+};
 
 /** Fails the test if the page logs an error or scrolls sideways. */
 test.beforeEach(async ({ page }, info) => {
@@ -70,59 +77,128 @@ test.describe('connected', () => {
     await expect(page.getByRole('heading', { name: 'Comparable as logged' })).toBeVisible();
   });
 
-  test('someone with three gyms names them all at once', async ({ page, context }) => {
+  const PALETTE = ['rgb(31, 75, 255)', 'rgb(222, 42, 23)', 'rgb(255, 194, 26)'];
+  const fieldColors = (page: Page, selector: string) => page.locator(selector).evaluateAll((l) => l.map((e) => getComputedStyle(e).backgroundColor));
+  /** Before June, a third gym whose machines show half as much as Iron House. */
+  const three = () =>
+    history().map((w) => (w.start_time < '2026-06-01' ? { ...w, exercises: w.exercises.map((e) => (e.exercise_template_id === 'BENCH' ? e : { ...e, sets: e.sets.map((x) => ({ ...x, weight_kg: x.weight_kg! / 2 })) })) } : w));
+
+  test('someone with one gym more than the change found adds it, with its day', async ({ page, context }) => {
     await pretendHevy(context);
     await connect(page);
-    const row = (name: string) => page.getByRole('group', { name });
-    await expect(row('The gym before').getByLabel('Last day there')).toHaveValue(/^2026-09-/);
-    await row('Where you train now').getByLabel('Gym name').fill('Basic-Fit');
-    await row('The gym before').getByLabel('Gym name').fill('Iron House');
-    await row('And before that').getByLabel('Gym name').fill('Campus');
-    await expect(page.getByText('Add your last day at Campus')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Split my history' })).toBeDisabled();
-    await row('And before that').getByLabel('Last day there').fill('2026-05-31');
+    await expect(page.getByLabel('Since')).toHaveValue(/^2026-09-/);
+    await page.getByLabel('Now you train at').fill('Basic-Fit');
+    await page.getByLabel('Before, you trained at').fill('Iron House');
+    await page.getByRole('button', { name: 'Add an earlier gym' }).click();
+    // The new gym comes first, and takes what is typed.
+    await expect(page.getByLabel('First you trained at')).toBeFocused();
+    await page.keyboard.type('Campus');
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    // What is missing is said on the gym that lacks it.
+    await expect(page.getByRole('group', { name: 'Iron House' }).getByRole('alert')).toHaveText('Add your first day here. A rough date is fine.');
+    await expect(page.getByLabel('Since: first day at Iron House')).toBeFocused();
+    await page.getByLabel('Since: first day at Iron House').fill('2026-06-01');
     await page.getByRole('button', { name: 'Split my history' }).click();
     await nav(page, 'Gyms');
-    for (const name of ['Campus', 'Iron House', 'Basic-Fit']) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.locator('.gymcard h2')).toHaveText(['Campus', 'Iron House', 'Basic-Fit']);
+    expect(await fieldColors(page, '.gymcard')).toEqual(PALETTE);
+    await expect(page.locator('.rule-desc')).toHaveText(['Any time before to 31 May 2026', '1 Jun 2026 to 7 Sep 2026', '8 Sep 2026 to now']);
     await expect(page.getByRole('heading', { name: /Did you change gyms/ })).toHaveCount(0);
     await expect(page.getByText(/without a gym/)).toHaveCount(0);
   });
 
-  test('two moves found: both days come filled in, and what is before the oldest gym named stays without one', async ({ page, context }) => {
-    // Before June, a third gym whose machines show half as much as Iron House.
-    const workouts = history().map((w) => (w.start_time < '2026-06-01' ? { ...w, exercises: w.exercises.map((e) => (e.exercise_template_id === 'BENCH' ? e : { ...e, sets: e.sets.map((x) => ({ ...x, weight_kg: x.weight_kg! / 2 })) })) } : w));
-    await pretendHevy(context, { workouts });
+  test('two changes found: three gyms in order, blue, red and yellow, and saved in those colours', async ({ page, context }) => {
+    await pretendHevy(context, { workouts: three() });
     await connect(page);
-    await expect(page.getByRole('heading', { name: /Did you change gyms around \d+ Sep 2026 and \d+ Jun 2026/ })).toBeVisible();
-    const last = page.getByLabel('Last day there');
-    await expect(last.first()).toHaveValue(/^2026-09-/);
-    await expect(last.last()).toHaveValue(/^2026-0(5-31|6-)/);
-    await page.getByRole('group', { name: 'Where you train now' }).getByLabel('Gym name').fill('Basic-Fit');
-    await page.getByRole('group', { name: 'The gym before' }).getByLabel('Gym name').fill('Iron House');
-    await expect(page.getByText(/^Iron House starts on \d+ Jun 2026/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Did you change gyms around \d+ Jun and \d+ Sep 2026\?$/ })).toBeVisible();
+    expect(await fieldColors(page, '.gymfield')).toEqual(PALETTE);
+    await page.getByLabel('First you trained at').fill('Campus');
+    await page.getByLabel('Then you moved to').fill('Iron House');
+    await page.getByLabel('Now you train at').fill('Basic-Fit');
+    // Each question opens the workouts around its own day.
+    const question = page.getByRole('button', { name: /^Is \d+ Jun right\?$/ });
+    if ((await question.getAttribute('aria-expanded')) !== 'true') await question.click();
+    await expect(page.locator('.logbook-band')).toHaveText([/^Campus/, /^Iron House/]);
     await page.getByRole('button', { name: 'Split my history' }).click();
     await nav(page, 'Gyms');
-    await expect(page.getByRole('heading', { level: 1, name: 'Gyms' })).toBeVisible();
-    // The oldest gym starts at the move found; what is before has no gym.
+    await expect(page.locator('.gymcard h2')).toHaveText(['Campus', 'Iron House', 'Basic-Fit']);
+    expect(await fieldColors(page, '.gymcard')).toEqual(PALETTE);
+    await expect(page.getByRole('heading', { name: /Did you change gyms/ })).toHaveCount(0);
+  });
+
+  test('a gym left without a name says what happens to its workouts, and the others keep the colours shown', async ({ page, context }) => {
+    await pretendHevy(context, { workouts: three() });
+    await connect(page);
+    await page.getByLabel('Then you moved to').fill('Iron House');
+    await page.getByLabel('Now you train at').fill('Basic-Fit');
+    await expect(page.getByRole('group', { name: 'First gym' })).toContainText(/Without a name, these \d+ workouts stay without a gym\./);
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    await nav(page, 'Gyms');
+    await expect(page.locator('.gymcard')).toHaveCount(2);
+    expect(await fieldColors(page, '.gymcard')).toEqual(PALETTE.slice(1));
     await expect(page.locator('.rule-desc').first()).toHaveText(/^\d+ Jun 2026 to \d+ Sep 2026/);
     await expect(page.getByRole('link', { name: /See the \d+ without a gym/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: /Did you change gyms/ })).toHaveCount(0);
   });
 
+  test('a change that was not one is taken out, put back, and never asked again', async ({ page, context }) => {
+    await pretendHevy(context, { workouts: three() });
+    await connect(page);
+    await page.getByLabel('Then you moved to').fill('Iron House');
+    const question = page.getByRole('button', { name: /^Is \d+ Jun right\?$/ });
+    await question.click();
+    await page.getByRole('button', { name: /^I did not change gyms around \d+ Jun 2026$/ }).click();
+    await expect(page.locator('.gymfield')).toHaveCount(2);
+    await expect(page.getByLabel('Before, you trained at')).toHaveValue('Iron House');
+    await page.getByRole('button', { name: 'Put it back' }).click();
+    await expect(page.locator('.gymfield')).toHaveCount(3);
+    await expect(page.getByLabel('Then you moved to')).toHaveValue('Iron House');
+    await question.click();
+    await page.getByRole('button', { name: /^I did not change gyms around \d+ Jun 2026$/ }).click();
+    // The last one: never moved at all.
+    await page.getByRole('button', { name: 'No, same gym' }).click();
+    await expect(page.getByRole('heading', { name: 'Where do you train?' })).toBeVisible();
+    await expect(page.getByLabel('You train at')).toHaveValue('Iron House');
+    await page.getByRole('button', { name: 'Save gym' }).click();
+    await nav(page, 'Gyms');
+    await expect(page.locator('.gymcard')).toHaveCount(1);
+    await expect(page.locator('.rule-desc')).toHaveText('Any time before to now');
+    await expect(page.getByRole('heading', { name: /Did you change gyms/ })).toHaveCount(0);
+  });
+
+  test('back at an earlier gym: one name, one colour, two stretches', async ({ page, context }) => {
+    const at = (date: string, moved: boolean) => workout('w1', moved ? '2026-12-01' : '2026-01-01').exercises.map((e) => ({ ...e, date }));
+    const workouts = history(66).map((w) => ({ ...w, exercises: at(w.start_time, w.start_time < '2026-06-15' || w.start_time >= '2026-09-08') }));
+    await pretendHevy(context, { workouts });
+    await connect(page);
+    await page.getByLabel('Now you train at').fill('Home');
+    await expect(page.getByLabel('First you trained at')).toHaveValue('Home');
+    await page.getByLabel('Then you moved to').fill('Away');
+    expect(await fieldColors(page, '.gymfield')).toEqual([PALETTE[0], PALETTE[1], PALETTE[0]]);
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    await nav(page, 'Gyms');
+    await expect(page.locator('.gymcard h2')).toHaveText(['Home', 'Away']);
+    await expect(page.locator('.rule')).toHaveCount(3);
+  });
+
   test('split logbook nudges the move day, and a rough typed date offers a one-tap correction', async ({ page, context }) => {
     await pretendHevy(context);
     await connect(page);
+    const since = page.getByLabel('Since');
+    const found = await since.inputValue();
+    await openProof(page);
     const radios = page.locator('.logbook input[type=radio]');
-    await expect(radios.first()).toBeVisible();
-    const beforeDate = await page.getByRole('group', { name: 'The gym before' }).getByLabel('Last day there').inputValue();
     await radios.first().check();
-    const nudgedDate = await page.getByRole('group', { name: 'The gym before' }).getByLabel('Last day there').inputValue();
-    expect(nudgedDate).not.toBe(beforeDate);
+    await expect(since).not.toHaveValue(found);
+    // A date out of reach is said where it is.
+    await page.getByLabel('Before, you trained at').fill('Iron House');
+    await page.getByLabel('Now you train at').fill('Basic-Fit');
+    await since.fill('2027-03-01');
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    await expect(page.getByRole('alert')).toHaveText('That day has not come yet.');
 
-    // Type a date 16 days too late; Gyms should offer a one-tap boundary fix.
-    await page.getByRole('group', { name: 'Where you train now' }).getByLabel('Gym name').fill('Basic-Fit');
-    await page.getByRole('group', { name: 'The gym before' }).getByLabel('Gym name').fill('Iron House');
-    await page.getByRole('group', { name: 'The gym before' }).getByLabel('Last day there').fill('2026-09-25');
+    // Type a date 18 days too late; Gyms should offer a one-tap boundary fix.
+    await since.fill('2026-09-26');
     await page.getByRole('button', { name: 'Split my history' }).click();
     await nav(page, 'Gyms');
     await expect(page.getByRole('heading', { name: /Did you move to Basic-Fit on \d+ Sep 2026, not 26 Sep 2026\?/ })).toBeVisible();
@@ -130,10 +206,11 @@ test.describe('connected', () => {
     await expect(page.getByRole('heading', { name: /Did you move to Basic-Fit/ })).toHaveCount(0);
   });
 
-  test('on a phone the logbook fits whole, a tap on a row moves the seam, and each field says its gym', async ({ page, context }) => {
+  test('on a phone the logbook opens between its gyms and fits whole, and a tap on a row moves the seam', async ({ page, context }) => {
     await pretendHevy(context);
     await page.setViewportSize({ width: 360, height: 780 });
     await connect(page);
+    await openProof(page);
     const logbook = page.locator('.logbook');
     await expect(logbook.getByRole('columnheader', { name: /Bench Press/ })).toContainText('Free weight');
     const cut = await logbook.locator('td, thead th').evaluateAll((cells) =>
@@ -149,9 +226,12 @@ test.describe('connected', () => {
     const lefts = (selector: string) => logbook.locator(selector).evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().left)));
     expect(await lefts('.logbook-row:nth-child(2) > td')).toEqual(await lefts('thead th'));
     for (const row of await logbook.locator('.logbook-row').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const top = async (l: Locator) => (await l.boundingBox())!.y;
+    expect(await top(page.getByLabel('Before, you trained at'))).toBeLessThan(await top(logbook));
+    expect(await top(logbook)).toBeLessThan(await top(page.getByLabel('Now you train at')));
 
-    await page.getByRole('group', { name: 'Where you train now' }).getByLabel('Gym name').fill('Basic-Fit');
-    await page.getByRole('group', { name: 'The gym before' }).getByLabel('Gym name').fill('Iron House');
+    await page.getByLabel('Before, you trained at').fill('Iron House');
+    await page.getByLabel('Now you train at').fill('Basic-Fit');
     await expect(logbook.locator('.logbook-band')).toHaveText([/^Iron House/, /^Basic-Fit/]);
     // Not the radio: the weights of the second workout.
     await logbook.locator('.logbook-row').nth(1).locator('td').last().click();
@@ -161,6 +241,67 @@ test.describe('connected', () => {
     await logbook.getByRole('radio').nth(1).press('ArrowDown');
     await expect(logbook.getByRole('radio').nth(2)).toBeChecked();
     await expect(logbook.getByRole('radio').nth(2)).toBeFocused();
+  });
+
+  test('three gyms, the last one yellow: every name fits its box, on any screen, and every state is accessible', async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await pretendHevy(context, { workouts: three() });
+    await connect(page);
+    const check = async (where: string) => {
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+    };
+    for (const width of [360, 390, 821, 900, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const out = await page.locator('.gymfield input, .gymfield button, .seam button').evaluateAll((l) => l.filter((e) => {
+        const [a, b] = [e.getBoundingClientRect(), (e.closest('.gymfield') ?? document.body).getBoundingClientRect()];
+        return a.left < b.left - 0.5 || a.right > b.right + 0.5 || a.height < 44;
+      }).map((e) => e.outerHTML.slice(0, 80)));
+      expect(out, `at ${width}px`).toEqual([]);
+    }
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    await check('names missing');
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.getByRole('button', { name: /^Is \d+ Sep right\?$/ }).click();
+    await check('proof open or closed on a phone');
+    await page.getByLabel('First you trained at').fill('Campus');
+    await page.getByLabel('Then you moved to').fill('Iron House');
+    await page.getByLabel('Now you train at').fill('Basic-Fit');
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    for (const path of ['records', 'next', 'compare', 'gyms', 'workouts']) {
+      await page.goto(`/#/${path}`);
+      await page.getByRole('heading', { level: 1 }).waitFor();
+      // A name this short stays on one line in every list of gyms.
+      expect(await page.locator('.gymselect').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().height).filter((h) => h > 48)), path).toEqual([]);
+      await check(path);
+    }
+  });
+
+  test('the colour of a gym is chosen by name, and two gyms never share one', async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await pretendHevy(context);
+    await connect(page);
+    await split(page);
+    await nav(page, 'Gyms');
+    const edit = async (name: string) => page.locator('.gymcard').filter({ has: page.getByRole('heading', { name }) }).getByRole('button', { name: 'Edit' }).click();
+    await edit('Basic-Fit');
+    await expect(page.getByRole('radio', { name: 'Red' })).toBeChecked();
+    for (const color of ['Yellow', 'Pink', 'Blue']) {
+      await page.getByRole('radio', { name: color, exact: true }).check();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => `${color} ${v.id}`)).toEqual([]);
+    }
+    await expect(page.getByText('Iron House has this colour now. When you save, they swap.')).toBeVisible();
+    await page.getByRole('button', { name: 'Save gym' }).click();
+    expect(await fieldColors(page, '.gymcard')).toEqual([PALETTE[1], PALETTE[0]]);
+    // Cancelling leaves nothing behind.
+    await edit('Basic-Fit');
+    await page.getByLabel('Name', { exact: true }).fill('Something else');
+    await page.getByRole('radio', { name: 'Yellow' }).check();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await edit('Basic-Fit');
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Basic-Fit');
+    await expect(page.getByRole('radio', { name: 'Blue', exact: true })).toBeChecked();
   });
 
   const gyms = [
@@ -372,7 +513,7 @@ test.describe('connected', () => {
     await expect(page.getByText('your Hevy account has no workouts yet')).toBeVisible();
     hevy.workouts = history(1);
     await reopen(page, '/#/sync');
-    await page.getByLabel('Gym name').first().fill('Solo');
+    await page.getByLabel('You train at').fill('Solo');
     await page.getByRole('button', { name: 'Save gym' }).click();
     await expect(page.getByText(/^First time here for/)).toBeVisible();
     await nav(page, 'Next');

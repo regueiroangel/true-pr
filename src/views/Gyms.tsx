@@ -5,7 +5,7 @@ import { Signals } from './Signals';
 import { Strip } from './Strip';
 import { href } from '../router';
 import { fieldVars } from '../lib/color';
-import { GYM_COLORS } from '../lib/ids';
+import { GYM_COLORS, GYM_COLOR_NAMES } from '../lib/ids';
 import { loadWidth } from '../lib/disc';
 import { day, num } from '../lib/format';
 import { assignWorkout, gymTags, localDate, normTag, workoutTags } from '../lib/assign';
@@ -116,7 +116,16 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
   const [notes, setNotes] = useState(g.notes ?? '');
   const [color, setColor] = useState(g.color);
   const equipment = config.equipment.filter((e) => e.gymId === g.id);
+  /** Two gyms in one colour could not be told apart: they swap. */
+  const owner = color === g.color ? undefined : config.gyms.find((x) => x.id !== g.id && x.color === color);
 
+  function edit() {
+    setName(g.name);
+    setNotes(g.notes ?? '');
+    setTags((g.tags ?? []).join(' '));
+    setColor(g.color);
+    setEditing(true);
+  }
   function save(e: React.FormEvent) {
     e.preventDefault();
     if (!normTag(name)) return;
@@ -125,7 +134,7 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
     const old = normTag(g.name);
     if (old !== normTag(name) && !extra.some((t) => normTag(t) === old) && workouts.some((w) => workoutTags(w).some((t) => normTag(t) === old))) extra.push(old);
     setTags(extra.join(' '));
-    setConfig((c) => ({ ...c, gyms: c.gyms.map((x) => (x.id === g.id ? { ...x, name: name.trim(), color, notes: notes.trim() || undefined, tags: extra } : x)) }));
+    setConfig((c) => ({ ...c, gyms: c.gyms.map((x) => (x.id === g.id ? { ...x, name: name.trim(), color, notes: notes.trim() || undefined, tags: extra } : x.color === color ? { ...x, color: g.color } : x)) }));
     setEditing(false);
   }
   function remove() {
@@ -143,19 +152,18 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
           </label>
           <fieldset className="color-pick">
             <legend>Colour</legend>
-            <div className="color-dots">
+            <div className="plates">
               {GYM_COLORS.map((c, i) => (
-                <button
-                  key={c}
-                  type="button"
-                  className="color-dot"
-                  style={{ background: c }}
-                  aria-label={`Colour ${i + 1}`}
-                  aria-pressed={color === c}
-                  onClick={() => setColor(c)}
-                />
+                <label key={c} style={fieldVars(c)} title={GYM_COLOR_NAMES[i]}>
+                  <input type="radio" name={`colour-${g.id}`} checked={color === c} onChange={() => setColor(c)} aria-label={GYM_COLOR_NAMES[i]} />
+                </label>
               ))}
             </div>
+            {owner && (
+              <p className="small" role="status">
+                {owner.name} has this colour now. When you save, they swap.
+              </p>
+            )}
           </fieldset>
           <label>
             Notes
@@ -166,17 +174,10 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
             <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="e.g. bf downtown" autoCapitalize="none" />
           </label>
           <div className="row">
-            <button className="btn btn-ink" type="submit">
+            <button className="btn btn-primary" type="submit">
               Save gym
             </button>
-            <button
-              className="btn btn-ink"
-              type="button"
-              onClick={() => {
-                setColor(g.color);
-                setEditing(false);
-              }}
-            >
+            <button className="btn btn-ink" type="button" onClick={() => setEditing(false)}>
               Cancel
             </button>
           </div>
@@ -222,23 +223,23 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
       ) : null}
       {!editing && (
         <div className="row">
-            {!isCurrent && (
-              <button
-                className="btn btn-small btn-ink"
-                onClick={() => {
-                  setConfig((c) => trainHereNow(c, g.id, today));
-                  setNotice(config.rules.length === 0 ? `All your workouts go to ${g.name}.` : `From ${day(today)}, new workouts go to ${g.name}. If you moved earlier, change the date below.`);
-                }}
-              >
-                I train here now
-              </button>
-            )}
-            <button className="btn btn-small btn-ink" onClick={() => setEditing(true)}>
-              Edit
+          {!isCurrent && (
+            <button
+              className="btn btn-small btn-ink"
+              onClick={() => {
+                setConfig((c) => trainHereNow(c, g.id, today));
+                setNotice(config.rules.length === 0 ? `All your workouts go to ${g.name}.` : `From ${day(today)}, new workouts go to ${g.name}. If you moved earlier, change the date below.`);
+              }}
+            >
+              I train here now
             </button>
-            <button className="btn btn-small btn-ink" onClick={remove}>
-              Delete
-            </button>
+          )}
+          <button className="btn btn-small btn-ink" onClick={edit}>
+            Edit
+          </button>
+          <button className="btn btn-small btn-ink" onClick={remove}>
+            Delete
+          </button>
         </div>
       )}
     </section>

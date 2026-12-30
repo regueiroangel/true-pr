@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../state';
+import { GymPicker, gymOptions } from './GymSelect';
 import { fieldVars } from '../lib/color';
 import { findOverlaps, gymTags, routinesUsed, unknownTags } from '../lib/assign';
 import { ensureGym } from '../lib/setup';
@@ -59,13 +60,7 @@ export function Signals() {
             <li key={r.id} className="rule" style={fieldVars(gym(r.gymId).color)}>
               <label>
                 Gym
-                <select value={r.gymId} onChange={(e) => updateRule(r.id, { gymId: e.target.value })}>
-                  {config.gyms.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}
-                    </option>
-                  ))}
-                </select>
+                <GymPicker value={r.gymId} onChange={(gymId) => updateRule(r.id, { gymId })} options={gymOptions(config.gyms)} />
               </label>
               <label>
                 From
@@ -140,14 +135,7 @@ export function Signals() {
                   </span>
                   <label>
                     Always at
-                    <select value={set?.gymId ?? ''} onChange={(e) => setRoutine(r.routineId, e.target.value)} className="gymselect" style={{ ['--gym' as string]: gym(set?.gymId ?? 'none').color }}>
-                      <option value="">No fixed gym</option>
-                      {config.gyms.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                        </option>
-                      ))}
-                    </select>
+                    <GymPicker value={set?.gymId ?? ''} onChange={(gymId) => setRoutine(r.routineId, gymId)} options={[{ value: '', label: 'No fixed gym', color: gym('none').color }, ...gymOptions(config.gyms)]} />
                   </label>
                   {set && (
                     <label>

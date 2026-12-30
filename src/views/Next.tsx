@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../state';
 import { href } from '../router';
 import { Setup } from './Setup';
+import { GymPicker, gymOptions } from './GymSelect';
 import { Load } from './parts';
 import { assignWorkout, localDate, routinesUsed } from '../lib/assign';
 import { fieldVars } from '../lib/color';
@@ -65,13 +66,7 @@ export function Next() {
           {config.gyms.length > 1 && (
             <label>
               Gym
-              <select value={at ?? ''} onChange={(e) => setGym(e.target.value)}>
-                {config.gyms.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </select>
+              <GymPicker value={at ?? ''} onChange={setGym} options={gymOptions(config.gyms)} />
             </label>
           )}
           {routines.length > 0 && (

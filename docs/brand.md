@@ -26,20 +26,34 @@ Keep the half ring on the left. Use the mark in black or white only; colour belo
 
 The geometry is in `src/lib/disc.ts` and is unit-tested.
 
+## Gym fields as a form
+
+The first question is answered on the history itself. Each stretch is a field in the colour of its gym, from the oldest to the one where you train now: side by side when every field has room for a name, otherwise one under another. The sentence on it ends in the name: "First you trained at", "Then you moved to", "Now you train at". Names and dates are written in white boxes with a black edge, on any field.
+
+- **Black lines**: workouts, as in the history strip. Two lines with a gap are two workouts with days between them.
+- **Seam**: where two fields touch, the day of the move. The pill on it asks "Is 8 Sep right?" and opens the split logbook for that day.
+- **Black plate**: what is missing, on the field that lacks it. Never red, which is a gym.
+
+Later questions (a new move, a date, a visit) use the same field, with the gyms already known as buttons on it.
+
+## Choosing a gym
+
+A picker starts with a block in the colour of the gym chosen, with a plate on it. In the open list every option is a field and the plate marks the one chosen. The colours of a gym are a row of plates on the gym's own card, each with its name, and all with a black edge, so the one that matches the card is still seen.
+
 ## Split logbook
 
 The proof behind "Did you change gyms?": real workouts on the fields of their gyms, each field headed by the gym's name. Fields touch, and the seam between them is the day of the move. Picking a workout slides the seam to it. The unit is said once, above the table, and the year only when there is more than one. The picked workout is a plate; the others are rings.
 
 ## Colour
 
-Each gym is a flat field with square corners, given in this order. Ink is chosen by contrast (`src/lib/color.ts`).
+Each gym is a flat field with square corners, given in this order: the first three gyms are blue, red and yellow (`GYM_COLORS` in `src/lib/ids.ts`). Two gyms never share a colour. Ink is chosen by contrast (`src/lib/color.ts`).
 
 | Field | Hex | Ink |
 |---|---|---|
 | Blue | `#1F4BFF` | white |
 | Red | `#DE2A17` | white |
-| Green | `#007F55` | white |
 | Yellow | `#FFC21A` | black |
+| Green | `#007F55` | white |
 | Pink | `#FF9EC7` | black |
 | No gym | `#C6CBD1` | black |
 
