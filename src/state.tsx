@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { clearAll, loadCache, loadConfig, onConfigChange, purgeHevyData, saveCache, saveConfig, type CacheMeta, type DataSource } from './lib/storage';
 import { flattenSets, recordsIn, summarizeExercises, type ExerciseSummary, type SetRow } from './lib/records';
-import { openSuggestions, suggestEquipmentChanges, suggestMerges, type ChangeSuggestion, type MergeSuggestion } from './lib/insights';
+import { analyzeGymChanges, suggestMerges, type ChangeSuggestion, type MergeSuggestion } from './lib/insights';
+import type { GymFindings } from './lib/moves';
 import { assignWorkout, localDate } from './lib/assign';
 import { currentGym } from './lib/setup';
 import { loadKind } from './lib/load';
@@ -26,8 +27,10 @@ interface AppState {
   meta: CacheMeta | null;
   rows: SetRow[];
   summaries: ExerciseSummary[];
-  /** Possible moves still to answer, the clearest first. */
+  /** Possible moves, rough dates and visits still to answer, most actionable first. */
   suggestions: ChangeSuggestion[];
+  /** Full segmentation output for live strip previews and alternating-gym notices. */
+  findings: GymFindings;
   /** Where new workouts go: the gym you train at now. */
   home: string | null;
   /** Exercises left out because their weight helps. */
@@ -116,7 +119,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return byDate?.id ?? workouts.map((w) => assignWorkout(w, config).gymId).find((g) => g != null) ?? config.gyms[0]?.id ?? null;
   }, [workouts, config]);
   const summaries = useMemo(() => summarizeExercises(rows, config, templates, home), [rows, config, templates, home]);
-  const suggestions = useMemo(() => openSuggestions(suggestEquipmentChanges(rows), config), [rows, config]);
+  const analysis = useMemo(() => analyzeGymChanges(rows, config, templates), [rows, config, templates]);
+  const suggestions = analysis.open;
+  const findings = analysis.findings;
   const assisted = useMemo(() => {
     const ids = new Set<string>();
     for (const w of workouts) for (const e of w.exercises ?? []) if (loadKind(templates[e.exercise_template_id], e.title) === 'assisted') ids.add(e.exercise_template_id);
@@ -208,6 +213,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const gym = useCallback((key: string) => config.gyms.find((g) => g.id === key) ?? NO_GYM, [config.gyms]);
 
-  const value: AppState = { ready, config, setConfig, workouts, templates, meta, rows, summaries, suggestions, duplicates, home, assisted, sync, notice, setNotice, runSync, loadDemo, disconnect, gym };
+  const value: AppState = { ready, config, setConfig, workouts, templates, meta, rows, summaries, suggestions, findings, duplicates, home, assisted, sync, notice, setNotice, runSync, loadDemo, disconnect, gym };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

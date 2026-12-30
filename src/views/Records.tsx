@@ -44,9 +44,22 @@ export function Records() {
       <GymIndex />
       <Latest />
       {config.gyms.length > 0 && suggestions.length > 0 && (
-        <p className="callout">
-          Did you also change gyms around {day(suggestions[0].date)}? {suggestions[0].exercises.length} machine exercises changed at once. <a href={href('gyms')}>Answer in Gyms</a>
-        </p>
+        <div className="callout callout-ask">
+          <p>
+            {suggestions[0].kind === 'recent'
+              ? suggestions[0].workoutIds.length === 1
+                ? 'Your last workout looks like another gym.'
+                : `Your last ${suggestions[0].workoutIds.length} workouts look like another gym.`
+              : suggestions[0].kind === 'date' && suggestions[0].toGymId && suggestions[0].currentStart
+                ? `Did you move to ${gym(suggestions[0].toGymId).name} on ${day(suggestions[0].date)}, not ${day(suggestions[0].currentStart)}?`
+                : suggestions[0].kind === 'visit'
+                  ? `${day(suggestions[0].date)} looks like a workout at ${suggestions[0].toGymId ? gym(suggestions[0].toGymId).name : 'another gym'}.`
+                  : `Did you also change gyms around ${day(suggestions[0].date)}? ${suggestions[0].exercises.length} machine ${suggestions[0].exercises.length === 1 ? 'exercise' : 'exercises'} changed at once.`}
+          </p>
+          <a className="btn btn-small btn-primary" href={href('gyms')}>
+            Answer in Gyms
+          </a>
+        </div>
       )}
       {duplicates.length > 0 && (
         <p className="callout">

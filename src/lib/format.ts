@@ -31,6 +31,9 @@ export function day(ymd: string | null | undefined): string {
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }
 
+/** "2026-09-08" -> "8 Sep", where the year is already clear. */
+export const dayMonth = (ymd: string): string => day(ymd).replace(/ \d{4}$/, '');
+
 export function pct(a: number, b: number): string {
   if (!(b > 0)) return '–';
   const p = Math.round(((a - b) / b) * 100);

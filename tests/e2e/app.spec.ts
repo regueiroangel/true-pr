@@ -109,6 +109,89 @@ test.describe('connected', () => {
     await expect(page.getByRole('heading', { name: /Did you change gyms/ })).toHaveCount(0);
   });
 
+  test('split logbook nudges the move day, and a rough typed date offers a one-tap correction', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    const radios = page.locator('.logbook input[type=radio]');
+    await expect(radios.first()).toBeVisible();
+    const beforeDate = await page.getByRole('group', { name: 'The gym before' }).getByLabel('Last day there').inputValue();
+    await radios.first().check();
+    const nudgedDate = await page.getByRole('group', { name: 'The gym before' }).getByLabel('Last day there').inputValue();
+    expect(nudgedDate).not.toBe(beforeDate);
+
+    // Type a date 16 days too late; Gyms should offer a one-tap boundary fix.
+    await page.getByRole('group', { name: 'Where you train now' }).getByLabel('Gym name').fill('Basic-Fit');
+    await page.getByRole('group', { name: 'The gym before' }).getByLabel('Gym name').fill('Iron House');
+    await page.getByRole('group', { name: 'The gym before' }).getByLabel('Last day there').fill('2026-09-25');
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    await nav(page, 'Gyms');
+    await expect(page.getByRole('heading', { name: /Did you move to Basic-Fit on \d+ Sep 2026, not 26 Sep 2026\?/ })).toBeVisible();
+    await page.getByRole('button', { name: /^Use \d+ Sep 2026$/ }).click();
+    await expect(page.getByRole('heading', { name: /Did you move to Basic-Fit/ })).toHaveCount(0);
+  });
+
+  test('on a phone the logbook fits whole, a tap on a row moves the seam, and each field says its gym', async ({ page, context }) => {
+    await pretendHevy(context);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await connect(page);
+    const logbook = page.locator('.logbook');
+    await expect(logbook.getByRole('columnheader', { name: /Bench Press/ })).toContainText('Free weight');
+    const cut = await logbook.locator('td, thead th').evaluateAll((cells) =>
+      cells.filter((c) => {
+        const text = document.createRange();
+        text.selectNodeContents(c);
+        const box = text.getBoundingClientRect();
+        return !c.querySelector('.sr-only') && (box.right > c.getBoundingClientRect().right + 0.5 || box.right > 360);
+      }).map((c) => c.textContent),
+    );
+    expect(cut).toEqual([]);
+    // Every weight sits under the name of its machine.
+    const lefts = (selector: string) => logbook.locator(selector).evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().left)));
+    expect(await lefts('.logbook-row:nth-child(2) > td')).toEqual(await lefts('thead th'));
+    for (const row of await logbook.locator('.logbook-row').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    await page.getByRole('group', { name: 'Where you train now' }).getByLabel('Gym name').fill('Basic-Fit');
+    await page.getByRole('group', { name: 'The gym before' }).getByLabel('Gym name').fill('Iron House');
+    await expect(logbook.locator('.logbook-band')).toHaveText([/^Iron House/, /^Basic-Fit/]);
+    // Not the radio: the weights of the second workout.
+    await logbook.locator('.logbook-row').nth(1).locator('td').last().click();
+    await expect(logbook.getByRole('radio').nth(1)).toBeChecked();
+    await expect(logbook.locator('tbody tr').nth(2)).toHaveText(/^Basic-Fit/);
+    // The arrow keys go on from there.
+    await logbook.getByRole('radio').nth(1).press('ArrowDown');
+    await expect(logbook.getByRole('radio').nth(2)).toBeChecked();
+    await expect(logbook.getByRole('radio').nth(2)).toBeFocused();
+  });
+
+  const gyms = [
+    { id: 'a', name: 'Iron House', color: '#FFC21A' },
+    { id: 'b', name: 'Basic-Fit', color: '#FF9EC7' },
+  ];
+  const always = [{ id: 'r', gymId: 'a', from: null, to: null, createdAt: 1 }];
+  const at = (moved: (i: number) => boolean) => history().map((w, i) => ({ ...w, exercises: workout(w.id, moved(i) ? '2026-12-01' : '2026-01-01').exercises }));
+  for (const [kind, workouts, setup, heading] of [
+    ['move', history(), { gyms: gyms.slice(0, 1), rules: always }, /^Did you change gyms around/],
+    ['date', history(), { gyms, rules: [{ ...always[0], to: '2026-09-25' }, { id: 's', gymId: 'b', from: '2026-09-26', to: null, createdAt: 2 }] }, /^Did you move to Basic-Fit on/],
+    ['recent', at((i) => i < 2), { gyms: gyms.slice(0, 1), rules: always }, /^Your last 2 workouts look like another gym/],
+    ['visit', at((i) => i === 20), { gyms: gyms.slice(0, 1), rules: always }, /looks like a visit to another gym/],
+  ] as const) {
+    test(`the question about a ${kind} fits a small phone and is accessible`, async ({ page, context }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 360, height: 780 });
+      await pretendHevy(context, { workouts });
+      await connect(page);
+      await page.evaluate((over) => {
+        const base = { version: 1, equipment: [], routines: [], merges: {}, overrides: {}, ignored: [], unit: 'kg', includeWarmups: false };
+        localStorage['truepr.config.v1'] = JSON.stringify({ ...base, ...over });
+      }, setup);
+      await reopen(page, '/#/gyms');
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+      await expect(page.locator('.logbook')).toBeVisible();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+    });
+  }
+
   for (const [first, count] of [['2025-09-20', 105], ['2025-11-05', 75], ['2022-01-20', 400]] as const) {
     test(`the months under the history do not overlap: ${count} workouts from ${first}`, async ({ page, context }) => {
       const workouts = Array.from({ length: count }, (_, i) => workout(`w${i}`, new Date(Date.parse(first) + i * 4 * 86_400_000).toISOString().slice(0, 10))).reverse();

@@ -66,6 +66,7 @@ Hevy lets you tag a gym on a workout, but its API does not return it. If it ever
 - **Estimated 1RM**: [Hevy's published table](https://help.hevyapp.com/hc/en-us/articles/36954464726167-Understanding-Your-Estimated-One-Rep-Max-1RM-in-Hevy), so it matches what you see in Hevy.
 - **Machine or free weight**: Hevy's equipment type decides, then the exercise title. In doubt, it is a machine.
 - **Difference index**: a statistical model of all your sessions separates what the machine changed from what you changed. In simulated histories where the truth is known, its typical error is 1 to 4%, and up to 9% for an irregular lifter after three months off. [Formulas and tests](docs/difference-index.md).
+- **Move detection**: a joint Bayesian change-point model finds gym changes, returns, short visits and rough dates from your machine sessions while checking free weights, so beginner ramps, layoffs, regional injuries and programme changes stay quiet. [Model and tests](docs/gym-moves.md).
 - **Left out**: assisted exercises, where more weight makes it easier, and exercises without weight.
 
 The reasons behind these choices are in [docs/decisions.md](docs/decisions.md).

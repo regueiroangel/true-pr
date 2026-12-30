@@ -26,6 +26,10 @@ Keep the half ring on the left. Use the mark in black or white only; colour belo
 
 The geometry is in `src/lib/disc.ts` and is unit-tested.
 
+## Split logbook
+
+The proof behind "Did you change gyms?": real workouts on the fields of their gyms, each field headed by the gym's name. Fields touch, and the seam between them is the day of the move. Picking a workout slides the seam to it. The unit is said once, above the table, and the year only when there is more than one. The picked workout is a plate; the others are rings.
+
 ## Colour
 
 Each gym is a flat field with square corners, given in this order. Ink is chosen by contrast (`src/lib/color.ts`).

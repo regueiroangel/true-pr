@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
-import { asked, Setup, Suggestion } from './Setup';
+import { Setup, Suggestion } from './Setup';
 import { Signals } from './Signals';
 import { Strip } from './Strip';
 import { href } from '../router';
 import { fieldVars } from '../lib/color';
+import { GYM_COLORS } from '../lib/ids';
 import { loadWidth } from '../lib/disc';
 import { day, num } from '../lib/format';
 import { assignWorkout, gymTags, localDate, normTag, workoutTags } from '../lib/assign';
@@ -12,7 +13,7 @@ import { currentGym, ensureGym, oneGym, removeGym, trainHereNow } from '../lib/s
 import type { Gym } from '../lib/types';
 
 export function Gyms() {
-  const { config, setConfig, workouts, summaries, suggestions, gym } = useApp();
+  const { config, setConfig, workouts, summaries, findings, suggestions, gym } = useApp();
   const [name, setName] = useState('');
   const counts = useMemo(() => {
     const m = new Map<string, number>();
@@ -33,10 +34,23 @@ export function Gyms() {
     setName('');
   }
 
-  const strip = useMemo(
-    () => workouts.map((w) => ({ w, g: gym(assignWorkout(w, config).gymId ?? 'none') })).map(({ w, g }) => ({ id: w.id, date: localDate(w.start_time), color: g.color, name: g.name })),
-    [workouts, config, gym],
-  );
+  const strip = useMemo(() => {
+    if (config.gyms.length === 0 && findings.stretches.length > 1) {
+      // Colour the preview strip from detected stretches (returns share the same colour before saving).
+      const byWorkout = new Map<string, number>();
+      for (const s of findings.stretches) {
+        for (let i = s.from; i <= s.to; i++) byWorkout.set(findings.workouts[i].id, s.gym);
+      }
+      return workouts.map((w) => {
+        const gIdx = byWorkout.get(w.id);
+        const color = gIdx != null ? GYM_COLORS[gIdx % GYM_COLORS.length] : gym('none').color;
+        return { id: w.id, date: localDate(w.start_time), color, name: gIdx != null ? `Gym ${gIdx + 1}` : 'No gym set' };
+      });
+    }
+    return workouts
+      .map((w) => ({ w, g: gym(assignWorkout(w, config).gymId ?? 'none') }))
+      .map(({ w, g }) => ({ id: w.id, date: localDate(w.start_time), color: g.color, name: g.name }));
+  }, [workouts, config, findings, gym]);
   const missing = counts.get('none') ?? 0;
 
   if (config.gyms.length === 0) {
@@ -47,7 +61,7 @@ export function Gyms() {
           <h1>Gyms</h1>
           <p>Answer the question above and every workout, past and future, finds its gym.</p>
         </div>
-        <Strip items={strip} marks={asked(suggestions).map((s) => s.date)} />
+        <Strip items={strip} />
       </div>
     );
   }
@@ -58,8 +72,13 @@ export function Gyms() {
         <h1>Gyms</h1>
         <p>New workouts go to the gym where you train now. When you move, press “I train here now” on the new one.</p>
       </div>
-      <Strip items={strip} />
+      <Strip items={strip} marks={suggestions.slice(0, 1).map((s) => s.date)} />
       <Suggestion />
+      {findings.mixedStreams.length > 0 && (
+        <p className="callout">
+          Workouts under {findings.mixedStreams.map((k) => gym(k).name).join(' and ')} jump between machines too often for date ranges. Tag other gyms in Hevy with <code>#gymname</code> or link routines below.
+        </p>
+      )}
       <div className="gymlist">
         {config.gyms.map((g) => (
           <GymCard key={g.id} g={g} count={counts.get(g.id) ?? 0} titles={titles} of={Math.max(...config.gyms.map((x) => counts.get(x.id) ?? 0))} />

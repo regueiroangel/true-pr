@@ -3,7 +3,7 @@ import { assignWorkout } from '../src/lib/assign';
 import { suggestEquipmentChanges, suggestMerges } from '../src/lib/insights';
 import { demoWorkouts, DEMO_CHANGE_DATE } from '../src/lib/demo';
 import { flattenSets, recordsIn, summarizeExercises } from '../src/lib/records';
-import { currentGym, firstDay, gymHistory, historyProblem, keepSeparate, mergeExercise, oneGym, splitAt, trainHereNow } from '../src/lib/setup';
+import { assignVisit, currentGym, firstDay, gymHistory, historyProblem, keepSeparate, mergeExercise, moveBoundary, oneGym, overridePrecedence, splitAt, trainHereFrom, trainHereNow } from '../src/lib/setup';
 import { parseConfig } from '../src/lib/storage';
 import { emptyConfig } from '../src/lib/types';
 import { set, workout } from './fixtures/synthetic';
@@ -86,6 +86,52 @@ describe('one-tap setup', () => {
     const { routines, merges, ...old } = emptyConfig();
     expect(parseConfig(old)).toEqual(emptyConfig());
     expect(parseConfig({ ...old, merges: { a: 1, b: 'c' }, routines: [{ routineId: 'r', gymId: 'g' }, null] })).toMatchObject({ merges: { b: 'c' }, routines: [{ routineId: 'r', gymId: 'g', from: null }] });
+  });
+  it('moves a rough boundary date cleanly between two gyms and refuses inverting a range', () => {
+    const c = gymHistory(emptyConfig(), [
+      { name: 'C', until: '' },
+      { name: 'B', until: '2026-09-17' },
+      { name: 'A', until: '2026-06-01' },
+    ]);
+    const [gymA, gymB, gymC] = c.gyms;
+    const fixed = moveBoundary(c, gymB.id, gymC.id, '2026-09-18', '2026-09-08');
+    expect(['2026-09-07', '2026-09-08', '2026-09-18'].map((d) => gymOn(fixed, d))).toEqual(['B', 'C', 'C']);
+    // Refuses moving the B|C boundary before B even started (would invert B's rule).
+    const refused = moveBoundary(c, gymB.id, gymC.id, '2026-09-18', '2026-05-01');
+    expect(refused).toBe(c);
+    expect(gymOn(refused, '2026-07-01')).toBe('B');
+    expect(gymA.name).toBe('A');
+  });
+  it('trainHereFrom writes a dated rule even when no date rules exist yet', () => {
+    const base = { ...emptyConfig(), gyms: [{ id: 'a', name: 'A', color: '#000' }, { id: 'b', name: 'B', color: '#111' }] };
+    const next = trainHereFrom(base, 'b', '2026-10-01');
+    expect(next.rules).toHaveLength(1);
+    expect(next.rules[0]).toMatchObject({ gymId: 'b', from: '2026-10-01', to: null });
+    expect(gymOn(next, '2026-09-30')).toBeUndefined();
+    expect(gymOn(next, '2026-10-01')).toBe('B');
+  });
+  it('overridePrecedence overrides routine- and tag-assigned workouts in the moved range', () => {
+    const c = {
+      ...emptyConfig(),
+      gyms: [{ id: 'a', name: 'Old', color: '#000' }, { id: 'b', name: 'New', color: '#111' }],
+      routines: [{ routineId: 'r1', gymId: 'a', from: null }],
+    };
+    const ws = [
+      { id: 'w1', start_time: '2026-09-01T10:00:00Z', title: 'Push', routine_id: 'r1', description: null },
+      { id: 'w2', start_time: '2026-09-10T10:00:00Z', title: 'Push', routine_id: 'r1', description: null },
+      { id: 'w3', start_time: '2026-09-12T10:00:00Z', title: 'Pull', routine_id: null, description: '#old' },
+    ];
+    const next = overridePrecedence(c, ws, '2026-09-08', null, 'b', 'UTC');
+    expect(next.overrides).toEqual({ w2: 'b', w3: 'b' });
+    expect(assignWorkout(ws[0], next, 'UTC').gymId).toBe('a');
+    expect(assignWorkout(ws[1], next, 'UTC').gymId).toBe('b');
+    expect(assignWorkout(ws[2], next, 'UTC').gymId).toBe('b');
+  });
+  it('assigns a short visit with per-workout overrides', () => {
+    const c = oneGym(emptyConfig(), 'Home');
+    const withAway = { ...c, gyms: [...c.gyms, { id: 'away', name: 'Away', color: '#111' }] };
+    const next = assignVisit(withAway, ['w1', 'w2'], 'away');
+    expect(next.overrides).toEqual({ w1: 'away', w2: 'away' });
   });
 });
 

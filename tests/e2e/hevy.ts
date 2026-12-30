@@ -13,14 +13,15 @@ export interface PretendHevy {
 }
 
 export const TEMPLATES: HevyExerciseTemplate[] = [
-  { id: 'ROW', title: 'T Bar Row', type: 'weight_reps', equipment: 'machine' },
-  { id: 'CURL', title: 'Bicep Curl (Cable)', type: 'weight_reps', equipment: 'machine' },
-  { id: 'PULL', title: 'Lat Pulldown (Cable)', type: 'weight_reps', equipment: 'machine' },
-  { id: 'BENCH', title: 'Bench Press (Barbell)', type: 'weight_reps', equipment: 'barbell' },
-  { id: 'ASSIST', title: 'Pull Up (Assisted)', type: 'bodyweight_assisted_reps', equipment: 'machine' },
+  { id: 'ROW', title: 'T Bar Row', type: 'weight_reps', equipment: 'machine', primary_muscle_group: 'upper_back' },
+  { id: 'CURL', title: 'Bicep Curl (Cable)', type: 'weight_reps', equipment: 'machine', primary_muscle_group: 'biceps' },
+  { id: 'PULL', title: 'Lat Pulldown (Cable)', type: 'weight_reps', equipment: 'machine', primary_muscle_group: 'lats' },
+  { id: 'LEGP', title: 'Leg Press (Machine)', type: 'weight_reps', equipment: 'machine', primary_muscle_group: 'quadriceps' },
+  { id: 'BENCH', title: 'Bench Press (Barbell)', type: 'weight_reps', equipment: 'barbell', primary_muscle_group: 'chest' },
+  { id: 'ASSIST', title: 'Pull Up (Assisted)', type: 'bodyweight_assisted_reps', equipment: 'machine', primary_muscle_group: 'lats' },
 ];
 /** Weight at the old and at the new gym. */
-const LOADS: Record<string, [number, number]> = { ROW: [30, 10], CURL: [30, 15], PULL: [60, 35], BENCH: [80, 82.5], ASSIST: [40, 20] };
+const LOADS: Record<string, [number, number]> = { ROW: [30, 10], CURL: [30, 15], PULL: [60, 35], LEGP: [160, 100], BENCH: [80, 82.5], ASSIST: [40, 20] };
 export const MOVE = '2026-09-08';
 
 const set = (index: number, weight_kg: number, reps: number, type = 'normal'): HevySet => ({ index, type, weight_kg, reps });

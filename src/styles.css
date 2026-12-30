@@ -89,6 +89,11 @@ strong {
 .nowrap {
   white-space: nowrap;
 }
+/* Stays on one line while it fits: "Basic-Fit" does not break at its hyphen. */
+.whole {
+  display: inline-block;
+  max-width: 100%;
+}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -294,6 +299,10 @@ strong {
 .bar .link {
   margin-left: auto;
 }
+/* A message and its button stay on one line; only the message wraps. */
+.bar-ok {
+  flex-wrap: nowrap;
+}
 .progress {
   flex: 0 1 260px;
   height: 10px;
@@ -446,6 +455,15 @@ label.check input {
   background: var(--wash);
   margin: 24px 0;
   max-width: 72ch;
+}
+.callout-ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 32px;
+}
+.callout-ask .btn {
+  flex: none;
 }
 .callout-error {
   background: var(--error-bg);
@@ -637,35 +655,63 @@ label.check input {
   max-width: 58ch;
 }
 
-/* Setup: black, until it is done */
-.setup {
+/* Setup and every later question about gyms: black, until it is answered. */
+.setup,
+.suggest {
   background: #000;
   color: #fff;
   --ink: #fff;
   --wall: #000;
+  --soft: #c9cdd2;
   margin: 0 calc(var(--gutter) * -1) 48px;
-  padding: clamp(28px, 4vw, 56px) var(--gutter);
+  padding: clamp(28px, 3.6vw, 48px) var(--gutter);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   gap: 32px 64px;
+  align-items: start;
 }
-.setup-head {
+/* With a change found: the question over its proof on the left and the answer on the right, both starting at the same height. */
+.setup-found {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 36px 64px;
+}
+.setup-found > .setup-head {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: end;
+}
+.setup input:not([type='radio']),
+.suggest input:not([type='radio']) {
+  height: 46px;
+  border-color: #fff;
+}
+.setup-head,
+.setup-log,
+.setup-body,
+.setup-why {
   display: grid;
   gap: 18px;
-  justify-items: start;
   align-content: start;
+  min-width: 0;
 }
-.setup-head h2 {
-  font-size: clamp(2rem, 3.6vw, 3.25rem);
-}
-.setup-head p {
-  max-width: 60ch;
+.setup-found > .setup-head {
+  column-gap: 64px;
 }
 .setup-body {
-  display: grid;
   gap: 24px;
-  align-content: end;
   justify-items: start;
+}
+.setup-head h2 {
+  font-size: clamp(1.75rem, 3.6vw, 3.25rem);
+}
+.setup-head p,
+.setup-body p {
+  max-width: 60ch;
+  text-wrap: pretty;
+}
+.setup .link,
+.suggest .link {
+  min-height: 44px;
 }
 
 /* The last workout, on the field of the gym where it happened. */
@@ -1303,7 +1349,6 @@ th {
   display: block;
   font-size: 0.8125rem;
 }
-.suggest,
 .rules,
 .wlist {
   margin-bottom: 64px;
@@ -1312,38 +1357,27 @@ th {
   justify-items: start;
 }
 .suggest {
-  background: #000;
-  color: #fff;
-  --ink: #fff;
-  --wall: #000;
   margin: -24px calc(var(--gutter) * -1) 64px;
-  padding: clamp(28px, 4vw, 52px) var(--gutter);
 }
-.suggest .muted {
-  color: #c9cdd2;
-}
-.suggest p {
-  max-width: 68ch;
-}
-.suggest h2 {
-  max-width: 24ch;
-}
-.droplist {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.ask-form {
   display: grid;
-  gap: 4px;
+  gap: 18px;
+  justify-items: start;
+  width: 100%;
+  max-width: 420px;
 }
-.split {
+.ask-form label,
+.ask-form label input {
+  width: 100%;
+}
+.ask-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
-  align-items: end;
+  gap: 10px 20px;
+  align-items: center;
 }
-.split input {
-  width: 220px;
-  max-width: 100%;
+.ask-pair {
+  gap: 10px;
 }
 .history {
   display: grid;
@@ -1368,12 +1402,213 @@ th {
   font-size: 1.15rem;
   font-weight: 750;
 }
+.history .swatch,
+.ask-form .swatch {
+  display: inline-block;
+  margin-right: 9px;
+  transition: background-color 0.32s var(--ease);
+}
 .history p:empty {
   display: none;
 }
-.setup .btn-primary,
-.suggest .btn-primary {
-  min-height: 46px;
+.history .link {
+  margin-block: -8px;
+}
+.history-note {
+  grid-column: 1 / -1;
+  color: var(--soft);
+}
+
+/* The logbook: real workouts on the fields of their gyms. The seam is the day of the move. */
+.logbook {
+  table-layout: fixed;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+.logbook caption {
+  padding-bottom: 14px;
+  text-align: left;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.logbook th,
+.logbook td {
+  padding: 0 10px 0 0;
+  border: 0;
+  font-size: inherit;
+  overflow-wrap: break-word;
+}
+.logbook thead th {
+  padding-bottom: 12px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  vertical-align: top;
+  hyphens: auto;
+}
+.logbook thead small,
+.logbook-date small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.logbook thead small {
+  margin-top: 2px;
+  color: var(--soft);
+}
+.logbook .logbook-pick {
+  width: 52px;
+  padding: 0 0 0 16px;
+}
+.logbook .logbook-date {
+  width: 76px;
+}
+/* Without the choice, the date is the first column. */
+.logbook .logbook-date:first-child {
+  width: 92px;
+  padding-left: 16px;
+}
+.logbook tbody tr {
+  position: relative;
+  z-index: 0;
+  color: var(--ink);
+}
+/*
+  One rectangle per row, a pixel into the next: painted cell by cell, a field shows hairlines on screens with a fractional scale.
+  It hangs from the first cell, because in a row it would count as a cell.
+*/
+.logbook tbody tr > :first-child::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -1px;
+  z-index: -1;
+  background: var(--gym);
+  transition: background-color 0.32s var(--ease);
+}
+.logbook tbody tr:last-child > :first-child::before {
+  bottom: 0;
+}
+.logbook tbody td {
+  height: 44px;
+  vertical-align: middle;
+}
+.logbook td strong {
+  font-weight: 800;
+}
+.logbook tbody .logbook-band {
+  z-index: 1;
+}
+.logbook .logbook-band th {
+  padding: 12px 16px 6px;
+}
+.logbook-band th > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.logbook-band strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.5rem;
+  font-weight: 850;
+  font-stretch: 112%;
+  letter-spacing: -0.03em;
+}
+.logbook-band small {
+  flex: none;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.logbook-row {
+  cursor: pointer;
+}
+/* A plate: a ring until it is picked, then a disc with its hole. */
+.logbook input[type='radio'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.logbook input[type='radio']:checked {
+  background: radial-gradient(circle, transparent 3px, var(--ink) 3.75px);
+}
+@media (hover: hover) {
+  .logbook-row:hover input:not(:checked) {
+    box-shadow: inset 0 0 0 3px var(--gym), inset 0 0 0 5px var(--ink);
+  }
+}
+.logbook-row:has(input:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+.logbook-row:has(input:focus-visible) input {
+  outline: 0;
+}
+.logbook-more {
+  border-top: 1px solid #5a5f66;
+}
+.logbook-more + .logbook-more {
+  margin-top: -18px;
+}
+.logbook-more summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+}
+.logbook-more summary::-webkit-details-marker {
+  display: none;
+}
+.logbook-more summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.logbook-more[open] summary::after {
+  content: '−';
+}
+.logbook-more summary:hover > span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.logbook-more > p {
+  margin: 4px 0 18px;
+  max-width: 60ch;
+}
+.logbook-more > .logbook {
+  margin-bottom: 18px;
+}
+.logbook-pair {
+  display: flex;
+  flex: none;
+}
+.logbook-pair span {
+  width: 14px;
+  height: 14px;
+}
+.shifts {
+  color: var(--soft);
+}
+.shifts a,
+.shifts strong {
+  color: #fff;
 }
 .lead {
   max-width: 68ch;
@@ -1984,6 +2219,8 @@ code {
   .steps,
   .promise,
   .setup,
+  .setup-found,
+  .setup-found > .setup-head,
   .latest,
   .page-head,
   .verdict-big,
@@ -2089,13 +2326,87 @@ code {
     min-width: 0;
     padding: 8px;
   }
-  .history fieldset {
-    grid-template-columns: minmax(0, 1fr);
+  .setup,
+  .suggest {
+    gap: 24px;
+    padding-block: 24px 32px;
   }
-  .split,
-  .split label,
-  .split input {
+  .setup-head {
+    gap: 12px;
+  }
+  /* A name and its last day share a line, so the button is close. */
+  .history fieldset {
+    grid-template-columns: minmax(0, 1fr) 148px;
+    column-gap: 8px;
+  }
+  .history fieldset > label:only-of-type {
+    grid-column: 1 / -1;
+  }
+  .history input[type='date'] {
+    padding-inline: 10px 6px;
+  }
+  .setup-body .btn {
     width: 100%;
+  }
+  .setup-body .link {
+    width: 100%;
+    text-align: center;
+  }
+  .history .link {
+    width: auto;
+  }
+  .ask-form {
+    max-width: none;
+  }
+  .ask-row {
+    width: 100%;
+  }
+  .ask-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ask-pair .btn {
+    padding-inline: 8px;
+  }
+  /* The fields reach both edges of the screen, as everywhere else. */
+  .logbook {
+    width: calc(100% + var(--gutter) * 2);
+    margin-inline: calc(var(--gutter) * -1);
+  }
+  .logbook caption {
+    padding-inline: var(--gutter);
+  }
+  .logbook th,
+  .logbook td {
+    padding-right: 6px;
+  }
+  .logbook,
+  .logbook thead th {
+    font-size: 0.875rem;
+  }
+  .logbook thead th {
+    font-stretch: 92%;
+  }
+  .logbook .logbook-pick {
+    width: 46px;
+  }
+  .logbook .logbook-date {
+    width: 54px;
+  }
+  .logbook .logbook-date:first-child {
+    width: 70px;
+  }
+  .logbook-more summary {
+    font-size: 1rem;
+  }
+  .bar {
+    font-size: 0.9375rem;
+  }
+  .callout-ask {
+    display: grid;
+  }
+  .strip svg {
+    height: clamp(120px, 22vh, 220px);
   }
   .routines li {
     grid-template-columns: 1fr 1fr;
@@ -2134,6 +2445,9 @@ code {
   .art,
   .art-beat,
   .gymindex-side,
+  .logbook tbody tr,
+  .logbook tbody tr > :first-child::before,
+  .logbook-pair span,
   .field,
   .gymcard,
   .latest,

@@ -1,6 +1,6 @@
-import { normTag, pickRule } from './assign';
+import { assignWorkout, localDate, normTag, pickRule } from './assign';
 import { newId, nextGymColor } from './ids';
-import type { Config, DateRule, Gym } from './types';
+import type { Config, DateRule, Gym, HevyWorkout } from './types';
 
 /** Changes to the setup that need one tap. All return a new config. */
 
@@ -109,11 +109,70 @@ export function currentGym(c: Pick<Config, 'rules' | 'gyms'>, today: string): Gy
 /** "I train here now": ends the open ranges the day before. With no ranges yet, the gym gets the whole history. */
 export function trainHereNow(c: Config, gymId: string, today: string, now = Date.now()): Config {
   if (c.rules.length === 0) return { ...c, rules: [rule(gymId, null, null, now)] };
+  return trainHereFrom(c, gymId, today, now);
+}
+
+/** Start training at `gymId` from `fromDate` onward without claiming earlier history when no date rules exist yet. */
+export function trainHereFrom(c: Config, gymId: string, fromDate: string, now = Date.now()): Config {
   const rules = c.rules
-    // A range that covers today and starts today was a change made today: replace it.
-    .filter((r) => !(r.from === today && (r.to === null || r.to >= today)))
-    .map((r) => ((r.from === null || r.from < today) && (r.to === null || r.to >= today) ? { ...r, to: prevDay(today) } : r));
-  return { ...c, rules: [...rules, rule(gymId, today, null, now)] };
+    // A range that covers fromDate and starts on fromDate was a change made for that day: replace it.
+    .filter((r) => !(r.from === fromDate && (r.to === null || r.to >= fromDate)))
+    .map((r) => ((r.from === null || r.from < fromDate) && (r.to === null || r.to >= fromDate) ? { ...r, to: prevDay(fromDate) } : r));
+  return { ...c, rules: [...rules, rule(gymId, fromDate, null, now)] };
+}
+
+/**
+ * Move the date boundary between two adjacent gyms (`fromGymId` before, `toGymId` from `newStart` on).
+ * Updates the existing pair of touching rules; refuses any move that would invert either range.
+ */
+export function moveBoundary(c: Config, fromGymId: string, toGymId: string, oldStart: string, newStart: string, now = Date.now()): Config {
+  const oldEve = prevDay(oldStart);
+  const newEve = prevDay(newStart);
+  const beforeRule = c.rules.find((r) => r.gymId === fromGymId && r.to === oldEve) ?? pickRule(c.rules.filter((r) => r.gymId === fromGymId), oldEve);
+  const afterRule = c.rules.find((r) => r.gymId === toGymId && r.from === oldStart) ?? pickRule(c.rules.filter((r) => r.gymId === toGymId), oldStart);
+  if (beforeRule && afterRule && beforeRule !== afterRule) {
+    if ((beforeRule.from != null && newEve < beforeRule.from) || (afterRule.to != null && newStart > afterRule.to)) return c;
+    return {
+      ...c,
+      rules: c.rules.map((r) => (r === beforeRule ? { ...r, to: newEve } : r === afterRule ? { ...r, from: newStart } : r)),
+    };
+  }
+  const fromGym = c.gyms.find((g) => g.id === fromGymId);
+  const toGym = c.gyms.find((g) => g.id === toGymId);
+  if (!fromGym || !toGym) return c;
+  return splitAt(c, newStart, fromGym.name, toGym.name, now);
+}
+
+/** Assign a short visit (one or a few workouts) to a gym via per-workout overrides. */
+export function assignVisit(c: Config, workoutIds: string[], gymId: string): Config {
+  const overrides = { ...c.overrides };
+  for (const id of workoutIds) overrides[id] = gymId;
+  return { ...c, overrides };
+}
+
+/**
+ * When a user answers a suggestion for workouts assigned by a routine or hashtag (which outrank date rules),
+ * override those workouts inside [fromDate, toDate] so the user's answer takes effect immediately.
+ */
+export function overridePrecedence(
+  c: Config,
+  workouts: Array<Pick<HevyWorkout, 'id' | 'start_time' | 'title' | 'description' | 'routine_id'>>,
+  fromDate: string,
+  toDate: string | null,
+  targetGymId: string,
+  timeZone?: string,
+): Config {
+  let overrides: Record<string, string> | null = null;
+  for (const w of workouts) {
+    const d = localDate(w.start_time, timeZone);
+    if (d < fromDate || (toDate !== null && d > toDate)) continue;
+    const a = assignWorkout(w, c, timeZone);
+    if ((a.source === 'routine' || a.source === 'tag') && a.gymId !== targetGymId) {
+      if (!overrides) overrides = { ...c.overrides };
+      overrides[w.id] = targetGymId;
+    }
+  }
+  return overrides ? { ...c, overrides } : c;
 }
 
 export function removeGym(c: Config, id: string): Config {
