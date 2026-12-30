@@ -377,6 +377,17 @@ select {
   min-width: 0;
   width: 100%;
 }
+/* Safari on iPhone draws its own date field, wider than its column and with the date centred. */
+input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
 input::placeholder {
   color: var(--mute);
   opacity: 1;
@@ -1276,14 +1287,21 @@ th {
 }
 .strip figcaption {
   position: relative;
-  height: 24px;
+  height: 44px;
   margin-top: 8px;
   color: var(--mute);
+  line-height: 1.4;
   font-size: 0.9375rem;
 }
 .strip figcaption span {
   position: absolute;
+  overflow: hidden;
+  padding-right: 4px;
   white-space: nowrap;
+}
+.strip figcaption small {
+  display: block;
+  font-size: 0.8125rem;
 }
 .suggest,
 .rules,
@@ -1326,6 +1344,32 @@ th {
 .split input {
   width: 220px;
   max-width: 100%;
+}
+.history {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+  width: 100%;
+}
+.history fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 200px);
+  gap: 8px 16px;
+  align-items: end;
+}
+.history legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+.history p:empty {
+  display: none;
 }
 .setup .btn-primary,
 .suggest .btn-primary {
@@ -2025,7 +2069,11 @@ code {
     font-size: 0.9375rem;
   }
   .rule {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 8px;
+  }
+  .rule input[type='date'] {
+    padding-inline: 6px 4px;
   }
   .rule label:first-child {
     grid-column: 1 / -1;
@@ -2040,6 +2088,9 @@ code {
   .gymselect {
     min-width: 0;
     padding: 8px;
+  }
+  .history fieldset {
+    grid-template-columns: minmax(0, 1fr);
   }
   .split,
   .split label,

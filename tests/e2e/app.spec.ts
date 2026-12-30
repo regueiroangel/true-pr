@@ -70,6 +70,78 @@ test.describe('connected', () => {
     await expect(page.getByRole('heading', { name: 'Comparable as logged' })).toBeVisible();
   });
 
+  test('someone with three gyms names them all at once', async ({ page, context }) => {
+    await pretendHevy(context);
+    await connect(page);
+    const row = (name: string) => page.getByRole('group', { name });
+    await expect(row('The gym before').getByLabel('Last day there')).toHaveValue(/^2026-09-/);
+    await row('Where you train now').getByLabel('Gym name').fill('Basic-Fit');
+    await row('The gym before').getByLabel('Gym name').fill('Iron House');
+    await row('And before that').getByLabel('Gym name').fill('Campus');
+    await expect(page.getByText('Add your last day at Campus')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Split my history' })).toBeDisabled();
+    await row('And before that').getByLabel('Last day there').fill('2026-05-31');
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    await nav(page, 'Gyms');
+    for (const name of ['Campus', 'Iron House', 'Basic-Fit']) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Did you change gyms/ })).toHaveCount(0);
+    await expect(page.getByText(/without a gym/)).toHaveCount(0);
+  });
+
+  test('two moves found: both days come filled in, and what is before the oldest gym named stays without one', async ({ page, context }) => {
+    // Before June, a third gym whose machines show half as much as Iron House.
+    const workouts = history().map((w) => (w.start_time < '2026-06-01' ? { ...w, exercises: w.exercises.map((e) => (e.exercise_template_id === 'BENCH' ? e : { ...e, sets: e.sets.map((x) => ({ ...x, weight_kg: x.weight_kg! / 2 })) })) } : w));
+    await pretendHevy(context, { workouts });
+    await connect(page);
+    await expect(page.getByRole('heading', { name: /Did you change gyms around \d+ Sep 2026 and \d+ Jun 2026/ })).toBeVisible();
+    const last = page.getByLabel('Last day there');
+    await expect(last.first()).toHaveValue(/^2026-09-/);
+    await expect(last.last()).toHaveValue(/^2026-0(5-31|6-)/);
+    await page.getByRole('group', { name: 'Where you train now' }).getByLabel('Gym name').fill('Basic-Fit');
+    await page.getByRole('group', { name: 'The gym before' }).getByLabel('Gym name').fill('Iron House');
+    await expect(page.getByText(/^Iron House starts on \d+ Jun 2026/)).toBeVisible();
+    await page.getByRole('button', { name: 'Split my history' }).click();
+    await nav(page, 'Gyms');
+    await expect(page.getByRole('heading', { level: 1, name: 'Gyms' })).toBeVisible();
+    // The oldest gym starts at the move found; what is before has no gym.
+    await expect(page.locator('.rule-desc').first()).toHaveText(/^\d+ Jun 2026 to \d+ Sep 2026/);
+    await expect(page.getByRole('link', { name: /See the \d+ without a gym/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Did you change gyms/ })).toHaveCount(0);
+  });
+
+  for (const [first, count] of [['2025-09-20', 105], ['2025-11-05', 75], ['2022-01-20', 400]] as const) {
+    test(`the months under the history do not overlap: ${count} workouts from ${first}`, async ({ page, context }) => {
+      const workouts = Array.from({ length: count }, (_, i) => workout(`w${i}`, new Date(Date.parse(first) + i * 4 * 86_400_000).toISOString().slice(0, 10))).reverse();
+      await pretendHevy(context, { workouts });
+      await page.setViewportSize({ width: 360, height: 800 });
+      await connect(page);
+      await nav(page, 'Gyms');
+      await page.locator('.strip figcaption > span').first().waitFor();
+      const labels = await page.locator('.strip figcaption > span').evaluateAll((l) => l.map((e) => ({ text: e.textContent, left: e.getBoundingClientRect().left, right: e.getBoundingClientRect().right })));
+      expect(labels.length).toBeGreaterThan(3);
+      labels.forEach((l, i) => expect(l.right, `${l.text} runs into the next month`).toBeLessThan(labels[i + 1]?.left ?? 360));
+    });
+  }
+
+  test('on a phone, translated months do not overlap and dates stay inside their card', async ({ page, context }) => {
+    await pretendHevy(context);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await connect(page);
+    await split(page);
+    await nav(page, 'Gyms');
+    const months = page.locator('.strip figcaption > span');
+    await months.first().waitFor();
+    await expect(page.locator('.strip figcaption')).toHaveAttribute('translate', 'no');
+    const boxes = await months.evaluateAll((l) => {
+      for (const e of l) e.firstChild!.textContent = 'Septiembre de 2026';
+      return l.map((e) => e.getBoundingClientRect()).map((b) => ({ left: b.left, right: b.right }));
+    });
+    boxes.forEach((b, i) => expect(b.right).toBeLessThanOrEqual((boxes[i + 1]?.left ?? 360) + 0.5));
+    await expect(page.locator('.rule input[type=date]').first()).toBeVisible();
+    const inside = await page.locator('.rule input[type=date]').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().right <= e.closest('.rule')!.getBoundingClientRect().right - 20 && getComputedStyle(e).appearance === 'none' && e.scrollWidth <= e.clientWidth));
+    expect(inside).toEqual([true, true, true, true]);
+  });
+
   test('the difference index measures how far apart two gyms are', async ({ page, context }) => {
     await pretendHevy(context);
     await connect(page);
@@ -217,7 +289,7 @@ test.describe('connected', () => {
     await expect(page.getByText('your Hevy account has no workouts yet')).toBeVisible();
     hevy.workouts = history(1);
     await reopen(page, '/#/sync');
-    await page.getByLabel('Gym name').fill('Solo');
+    await page.getByLabel('Gym name').first().fill('Solo');
     await page.getByRole('button', { name: 'Save gym' }).click();
     await expect(page.getByText(/^First time here for/)).toBeVisible();
     await nav(page, 'Next');

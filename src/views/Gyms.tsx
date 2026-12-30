@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
-import { Setup, Suggestion } from './Setup';
+import { asked, Setup, Suggestion } from './Setup';
 import { Signals } from './Signals';
 import { Strip } from './Strip';
 import { href } from '../router';
@@ -47,7 +47,7 @@ export function Gyms() {
           <h1>Gyms</h1>
           <p>Answer the question above and every workout, past and future, finds its gym.</p>
         </div>
-        <Strip items={strip} mark={suggestions[0]?.date} />
+        <Strip items={strip} marks={asked(suggestions).map((s) => s.date)} />
       </div>
     );
   }

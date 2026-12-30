@@ -1,67 +1,105 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useApp } from '../state';
 import { href } from '../router';
 import { day, num, weight } from '../lib/format';
-import { normTag } from '../lib/assign';
-import { currentGym, ensureGym, oneGym, prevDay, splitAt } from '../lib/setup';
-import type { ChangeSuggestion } from '../lib/insights';
+import { localDate, normTag } from '../lib/assign';
+import { currentGym, ensureGym, firstDay, gymHistory, historyProblem, prevDay, splitAt, type HistoryProblem, type Stay } from '../lib/setup';
+import { openSuggestions, type ChangeSuggestion } from '../lib/insights';
 import type { Config } from '../lib/types';
 
-/** One question for a first-time user. Answering it assigns every workout, past and future. */
-export function Setup() {
-  const { config, setConfig, suggestions, meta } = useApp();
-  const [single, setSingle] = useState(false);
-  const [name, setName] = useState('');
-  if (config.gyms.length > 0) return null;
-  const change = suggestions[0];
+/** Gyms asked for at first. More can be added. */
+const ROWS = 3;
+/** Changes the question names at first, one less than the gyms: the latest ones. */
+export const asked = (all: ChangeSuggestion[]): ChangeSuggestion[] => [...all].sort((a, b) => b.date.localeCompare(a.date)).slice(0, ROWS - 1);
 
-  if (change && !single) {
-    return (
-      <section className="setup" aria-label="Set up">
-        <div className="setup-head">
-          <h2>Did you change gyms around {day(change.date)}?</h2>
-          <Evidence change={change} />
-          {meta?.source === 'demo' && <p>This is a sample account. The names are filled in, so you only have to press the button.</p>}
-        </div>
-        <div className="setup-body">
-          <SplitForm change={change} />
-          <button className="link" onClick={() => setSingle(true)}>
-            No, I always trained at the same gym
-          </button>
-        </div>
-      </section>
-    );
-  }
+const problemText = (p: HistoryProblem): string => {
+  if (p.kind === 'now') return 'Name the gym where you train now.';
+  if (p.kind === 'date') return `Add your last day at ${p.name.trim()}. A rough date is fine.`;
+  if (p.kind === 'same') return `${p.name.trim()} is there twice in a row. Leave one of them empty.`;
+  return `Your last day at ${p.name.trim()} has to be before your last day at ${p.after.trim()}.`;
+};
+
+/** One question for a first-time user: the last gyms. Answering it assigns every workout, past and future. */
+export function Setup() {
+  const { config, suggestions, meta } = useApp();
+  // Latest first, like the rows of the form.
+  const changes = useMemo(() => [...suggestions].sort((a, b) => b.date.localeCompare(a.date)), [suggestions]);
+  if (config.gyms.length > 0) return null;
+  const shown = asked(changes);
 
   return (
     <section className="setup" aria-label="Set up">
       <div className="setup-head">
-        <h2>Where do you train?</h2>
-        <p>All your workouts go to this gym, and new ones too when you log them in Hevy. You can add more gyms later.</p>
+        <h2>{shown.length > 0 ? `Did you change gyms around ${shown.map((c) => day(c.date)).join(' and ')}?` : 'Where do you train?'}</h2>
+        {shown.map((c) => (
+          <Evidence key={c.date} change={c} on={shown.length > 1} />
+        ))}
+        <p>Name your last gyms and every workout finds its own. New ones go to the first. Always the same gym? Fill in only that one.</p>
+        {meta?.source === 'demo' && <p>This is a sample account. The names are filled in, so you only have to press the button.</p>}
       </div>
       <div className="setup-body">
-        <form
-          className="split"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (normTag(name)) setConfig((c) => ({ ...oneGym(c, name), ignored: suggestions.map((s) => s.date) }));
-          }}
-        >
-          <label>
-            Gym name
-            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-          </label>
-          <button className="btn btn-primary" type="submit" disabled={!normTag(name)}>
-            Save gym
-          </button>
-        </form>
-        {change && (
-          <button className="link" onClick={() => setSingle(false)}>
-            I changed gyms around {day(change.date)}
-          </button>
-        )}
+        <HistoryForm key={changes.map((c) => c.date).join()} changes={changes} />
       </div>
     </section>
+  );
+}
+
+/** The last gyms, latest first, with the days True PR found already filled in. */
+function HistoryForm({ changes }: { changes: ChangeSuggestion[] }) {
+  const { setConfig, meta } = useApp();
+  const demo = meta?.source === 'demo';
+  const today = localDate(new Date().toISOString());
+  const blank = (i: number): Stay => ({ name: '', until: i > 0 && changes[i - 1] ? prevDay(changes[i - 1].date) : '' });
+  const [stays, setStays] = useState<Stay[]>(() => Array.from({ length: ROWS }, (_, i) => ({ ...blank(i), name: demo ? (['New gym', 'Old gym'][i] ?? '') : '' })));
+  const edit = (i: number, patch: Partial<Stay>) => setStays((l) => l.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  const problem = historyProblem(stays);
+  const started = stays.some((s) => normTag(s.name));
+  // Moves found before the ones on screen.
+  const earlier = changes.slice(stays.length - 1).map((c) => prevDay(c.date));
+  const start = problem ? null : firstDay(stays, earlier);
+  const oldest = stays.findLast((s) => normTag(s.name))?.name.trim();
+  const several = stays.slice(1).some((s) => normTag(s.name));
+
+  return (
+    <form
+      className="history"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (problem) return;
+        setConfig((c) => {
+          const next = gymHistory(c, stays, earlier);
+          // With one gym there was no move at all. Otherwise only the days on screen are answered.
+          const answered = several ? changes.slice(0, stays.length - 1) : changes;
+          const ignored = [...next.ignored, ...openSuggestions(answered, next).map((s) => s.date)];
+          return { ...(demo && normTag(stays[1].name) && c.equipment.length === 0 ? sampleMachines(next, stays[1].name, stays[0].name) : next), ignored };
+        });
+      }}
+    >
+      {stays.map((s, i) => (
+        <fieldset key={i}>
+          <legend>{i === 0 ? 'Where you train now' : i === 1 ? 'The gym before' : 'And before that'}</legend>
+          <label>
+            Gym name
+            <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={i === 0 ? '' : 'Leave empty if none'} autoComplete="off" />
+          </label>
+          {i > 0 && (
+            <label>
+              Last day there
+              <input type="date" value={s.until} max={today} onChange={(e) => edit(i, { until: e.target.value })} />
+            </label>
+          )}
+        </fieldset>
+      ))}
+      <button className="link" type="button" onClick={() => setStays((l) => [...l, blank(l.length)])}>
+        Add an earlier gym
+      </button>
+      <button className="btn btn-primary" type="submit" disabled={problem !== null}>
+        {several ? 'Split my history' : 'Save gym'}
+      </button>
+      <p className="small" role="status">
+        {started && problem ? problemText(problem) : start ? `${oldest} starts on ${day(start)}, the move found before it. Older workouts stay without a gym until you name one.` : ''}
+      </p>
+    </form>
   );
 }
 
@@ -80,7 +118,7 @@ function sampleMachines(c: Config, before: string, after: string): Config {
 }
 
 /** Names on both sides of a change. A name that already exists reuses that gym. */
-export function SplitForm({ change }: { change: ChangeSuggestion }) {
+function SplitForm({ change }: { change: ChangeSuggestion }) {
   const { config, setConfig, meta } = useApp();
   const demo = meta?.source === 'demo';
   // Someone with gyms already: the one they were at that day comes first.
@@ -147,14 +185,15 @@ export function Suggestion() {
   );
 }
 
-/** Why True PR asks. */
-function Evidence({ change }: { change: ChangeSuggestion }) {
+/** Why True PR asks. `on` names the day, for when there are several. */
+function Evidence({ change, on = false }: { change: ChangeSuggestion; on?: boolean }) {
   const down = change.exercises.filter((e) => e.after < e.before).length;
   const n = change.exercises.length;
   const what = down === n ? 'fell by more than a third' : down === 0 ? 'rose by more than half' : 'changed by more than a third';
   const held = change.steady[0];
   return (
     <p>
+      {on && `${day(change.date)}: `}
       {n} machine exercises {what} within days and stayed there.{' '}
       {held ? `Your ${held.title} did not (${held.change > 0 ? '+' : ''}${num(held.change * 100, 0)}%), so it was the machines, not you.` : 'Strength does not do that. Different machines do.'}
     </p>

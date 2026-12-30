@@ -3,7 +3,7 @@ import { assignWorkout } from '../src/lib/assign';
 import { suggestEquipmentChanges, suggestMerges } from '../src/lib/insights';
 import { demoWorkouts, DEMO_CHANGE_DATE } from '../src/lib/demo';
 import { flattenSets, recordsIn, summarizeExercises } from '../src/lib/records';
-import { currentGym, keepSeparate, mergeExercise, oneGym, splitAt, trainHereNow } from '../src/lib/setup';
+import { currentGym, firstDay, gymHistory, historyProblem, keepSeparate, mergeExercise, oneGym, splitAt, trainHereNow } from '../src/lib/setup';
 import { parseConfig } from '../src/lib/storage';
 import { emptyConfig } from '../src/lib/types';
 import { set, workout } from './fixtures/synthetic';
@@ -18,6 +18,43 @@ describe('one-tap setup', () => {
     const c = oneGym(emptyConfig(), ' Iron House ');
     expect(gymOn(c, '2020-01-01')).toBe('Iron House');
     expect(gymOn(c, '2030-01-01')).toBe('Iron House');
+  });
+  it('takes the last three gyms at once, each with its last day', () => {
+    const stays = [{ name: 'C', until: '' }, { name: 'B', until: '2026-09-07' }, { name: 'A', until: '2026-02-28' }];
+    expect(historyProblem(stays)).toBeNull();
+    const c = gymHistory(emptyConfig(), stays);
+    expect(['2020-01-01', '2026-02-28', '2026-03-01', '2026-09-07', '2026-09-08', '2030-01-01'].map((d) => gymOn(c, d))).toEqual(['A', 'A', 'B', 'B', 'C', 'C']);
+  });
+  it('going back to an earlier gym is one gym with two stretches', () => {
+    const c = gymHistory(emptyConfig(), [{ name: 'Home', until: '' }, { name: 'Away', until: '2026-09-07' }, { name: 'Home ', until: '2026-02-28' }]);
+    expect(c.gyms).toHaveLength(2);
+    expect(['2026-01-01', '2026-05-01', '2026-10-01'].map((d) => gymOn(c, d))).toEqual(['Home', 'Away', 'Home']);
+  });
+  it('rows without a name do not count, whatever their date', () => {
+    const c = gymHistory(emptyConfig(), [{ name: 'B', until: '' }, { name: ' ', until: '2026-09-07' }, { name: 'A', until: '2026-02-28' }]);
+    expect(['2026-02-28', '2026-03-01'].map((d) => gymOn(c, d))).toEqual(['A', 'B']);
+    expect(gymOn(gymHistory(emptyConfig(), [{ name: 'B', until: '' }, { name: '', until: '2026-09-07' }]), '2020-01-01')).toBe('B');
+  });
+  it('with an earlier move found, the oldest gym named starts there and what is before stays without a gym', () => {
+    // The third row is empty, but its day was found.
+    const stays = [{ name: 'B', until: '' }, { name: 'A', until: '2026-09-07' }, { name: '', until: '2026-02-28' }];
+    const c = gymHistory(emptyConfig(), stays);
+    expect(['2026-02-28', '2026-03-01', '2026-09-08'].map((d) => gymOn(c, d))).toEqual([undefined, 'A', 'B']);
+    // Emptying that day says there was no move: everything before goes to the oldest gym.
+    expect(gymOn(gymHistory(emptyConfig(), [...stays.slice(0, 2), { name: '', until: '' }]), '2020-01-01')).toBe('A');
+    // Moves found beyond the rows on screen count too: the last one before the oldest gym ended.
+    const three = [...stays.slice(0, 2), { name: 'Z', until: '2026-02-28' }];
+    expect(firstDay(three, ['2025-10-31', '2025-05-31'])).toBe('2025-11-01');
+    expect(gymOn(gymHistory(emptyConfig(), three, ['2025-10-31']), '2025-10-31')).toBeUndefined();
+    // Always the same gym.
+    expect(firstDay([stays[0], { name: '', until: '2026-02-28' }], ['2025-10-31'])).toBeNull();
+  });
+  it('says what is missing in a list of gyms', () => {
+    const now = { name: 'B', until: '' };
+    expect(historyProblem([{ name: '', until: '' }, { name: 'A', until: '2026-02-28' }])).toEqual({ kind: 'now' });
+    expect(historyProblem([now, { name: 'A', until: '' }])).toEqual({ kind: 'date', name: 'A' });
+    expect(historyProblem([now, { name: 'b', until: '2026-02-28' }])).toEqual({ kind: 'same', name: 'b' });
+    expect(historyProblem([now, { name: 'A', until: '2026-02-28' }, { name: 'C', until: '2026-02-28' }])).toEqual({ kind: 'order', name: 'C', after: 'A' });
   });
   it('splits the history on a day, reusing a gym that has that name', () => {
     const c = splitAt({ ...emptyConfig(), gyms: [{ id: 'g', name: 'Old gym', color: '#000' }] }, '2026-09-08', 'old gym', 'New gym');

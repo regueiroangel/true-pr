@@ -83,8 +83,8 @@ export async function connect(page: Page): Promise<void> {
 }
 
 export async function split(page: Page, before = 'Iron House', after = 'Basic-Fit'): Promise<void> {
-  await page.getByLabel(/^Until/).fill(before);
-  await page.getByLabel(/^From/).fill(after);
+  await page.getByRole('group', { name: 'Where you train now' }).getByLabel('Gym name').fill(after);
+  await page.getByRole('group', { name: 'The gym before' }).getByLabel('Gym name').fill(before);
   await page.getByRole('button', { name: 'Split my history' }).click();
   await page.getByRole('region', { name: 'Last workout' }).waitFor();
 }

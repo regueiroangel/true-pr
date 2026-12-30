@@ -28,6 +28,56 @@ export function oneGym(c: Config, name: string, now = Date.now()): Config {
   return { ...config, rules: [...config.rules, rule(gym.id, null, null, now)] };
 }
 
+/** A gym and the last day there (YYYY-MM-DD). The gym of today has no last day: what it says is not used. */
+export interface Stay {
+  name: string;
+  until: string;
+}
+
+/** The rows with a name. The first row is the gym of today, so it stays even when empty. */
+const named = (stays: Stay[]): Stay[] => stays.filter((s, i) => i === 0 || normTag(s.name));
+
+export type HistoryProblem = { kind: 'now' } | { kind: 'date'; name: string } | { kind: 'same'; name: string } | { kind: 'order'; name: string; after: string };
+
+/** What is missing before a list of gyms, latest first, can be saved. */
+export function historyProblem(stays: Stay[]): HistoryProblem | null {
+  const list = named(stays);
+  if (!normTag(list[0]?.name ?? '')) return { kind: 'now' };
+  for (let i = 1; i < list.length; i++) {
+    const { name, until } = list[i];
+    if (normTag(name) === normTag(list[i - 1].name)) return { kind: 'same', name };
+    if (!until) return { kind: 'date', name };
+    if (i > 1 && until >= list[i - 1].until) return { kind: 'order', name, after: list[i - 1].name };
+  }
+  return null;
+}
+
+/**
+ * First day at the oldest gym named, or null for everything before. When True PR found an earlier move, that gym
+ * starts there and what is before stays without a gym: someone was elsewhere, and did not say where.
+ * `earlier`: last days before the moves found beyond the rows. A single gym means there was never a move.
+ */
+export function firstDay(stays: Stay[], earlier: string[] = []): string | null {
+  const last = stays.findLastIndex((s) => normTag(s.name));
+  if (last < 1) return null;
+  const ends = [...stays.slice(last + 1).map((s) => s.until), ...earlier].filter((d) => d && d < stays[last].until).sort();
+  return ends.length ? nextDay(ends[ends.length - 1]) : null;
+}
+
+/** The gyms someone has trained at, latest first. Each starts the day after the one before it ended. */
+export function gymHistory(c: Config, stays: Stay[], earlier: string[] = [], now = Date.now()): Config {
+  let next = c;
+  let from = firstDay(stays, earlier);
+  const list = named(stays);
+  for (let i = list.length - 1; i >= 0; i--) {
+    const { config, gym } = ensureGym(next, list[i].name);
+    const to = i === 0 ? null : list[i].until;
+    next = { ...config, rules: [...config.rules, rule(gym.id, from, to, now)] };
+    if (to) from = nextDay(to);
+  }
+  return next;
+}
+
 /**
  * "`before` until the day before, `after` from `date` on", for the stretch around that day only: other moves,
  * earlier or later, stay as they are.
