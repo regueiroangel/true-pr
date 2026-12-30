@@ -675,12 +675,19 @@ label.check input {
   padding: clamp(28px, 3.6vw, 48px) var(--gutter);
 }
 .setup-head,
-.setup-answer,
-.setup-proof {
+.setup-answer {
   display: grid;
   gap: 18px;
   align-content: start;
   justify-items: start;
+  min-width: 0;
+}
+/* Flex rather than grid: Firefox resolves a table's negative margins + calc(100% + …) against the expanded grid track. */
+.setup-proof {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
   min-width: 0;
 }
 .setup-head h2 {
@@ -2665,9 +2672,11 @@ code {
     height: clamp(120px, 22vh, 220px);
   }
   .routines li {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 10px;
   }
-  .routines li > span {
+  .routines li > span,
+  .routines li > label:only-of-type {
     grid-column: 1 / -1;
   }
   .wtable th:last-child,
