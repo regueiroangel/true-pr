@@ -38,8 +38,8 @@ Each gym is a flat field with square corners, given in this order. Ink is chosen
 |---|---|---|
 | Blue | `#1F4BFF` | white |
 | Red | `#DE2A17` | white |
-| Yellow | `#FFC21A` | black |
 | Green | `#007F55` | white |
+| Yellow | `#FFC21A` | black |
 | Pink | `#FF9EC7` | black |
 | No gym | `#C6CBD1` | black |
 

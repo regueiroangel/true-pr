@@ -63,7 +63,7 @@ export function Setup() {
 }
 
 function SetupPanel({ changes, mixed }: { changes: ChangeSuggestion[]; mixed: boolean }) {
-  const { setConfig, meta } = useApp();
+  const { setConfig, meta, workouts } = useApp();
   const demo = meta?.source === 'demo';
   const today = localDate(new Date().toISOString());
   const rowCount = Math.max(ROWS, changes.length + 1);
@@ -73,6 +73,8 @@ function SetupPanel({ changes, mixed }: { changes: ChangeSuggestion[]; mixed: bo
   );
   const [touched, setTouched] = useState<Record<number, boolean>>({});
   const [nudged, setNudged] = useState<Record<number, boolean>>({});
+  const [activeChange, setActiveChange] = useState(0);
+  const workoutDates = useMemo(() => workouts.map((w) => localDate(w.start_time)), [workouts]);
 
   // Stretch index for each row (latest first) so returns (A -> B -> A) can mirror their gym name.
   const rowStretch = (i: number): number | null => {
@@ -93,6 +95,29 @@ function SetupPanel({ changes, mixed }: { changes: ChangeSuggestion[]; mixed: bo
     colors[i] = byGym.get(key)!;
   }
   const side = (i: number): Side => ({ name: stays[i].name.trim() || (UNNAMED[i] ?? 'Earlier gym'), color: colors[i] ?? nextGymColor([]) });
+
+  // Date span and workout count for each active row so the user immediately recognises each stay.
+  const spans = stays.map((s, i) => {
+    const active = i === 0 || Boolean(s.until) || Boolean(normTag(s.name)) || rowStretch(i) !== null;
+    if (!active) return null;
+    const to = i === 0 ? null : s.until || null;
+    let from: string | null = null;
+    for (let j = i + 1; j < stays.length; j++) {
+      if (stays[j].until) {
+        from = nextDay(stays[j].until);
+        break;
+      }
+    }
+    const count = workoutDates.filter((d) => (!from || d >= from) && (!to || d <= to)).length;
+    const when = from && to ? `${dayMonth(from)} – ${dayMonth(to)}` : from ? `from ${dayMonth(from)}` : to ? `until ${dayMonth(to)}` : 'all workouts';
+    return { from, to, count, when };
+  });
+
+  // Chronological segments for the live overview bar.
+  const timeline = stays
+    .map((_, i) => ({ i, span: spans[i], color: colors[i], name: side(i).name }))
+    .filter((x): x is { i: number; span: NonNullable<(typeof spans)[number]>; color: string; name: string } => x.span !== null && x.color !== null && (x.i <= changes.length || Boolean(normTag(stays[x.i].name))))
+    .reverse();
 
   const edit = (i: number, patch: Partial<Stay>) => {
     if (patch.name !== undefined) setTouched((t) => ({ ...t, [i]: true }));
@@ -125,6 +150,7 @@ function SetupPanel({ changes, mixed }: { changes: ChangeSuggestion[]; mixed: bo
   const oldest = stays.findLast((s) => normTag(s.name))?.name.trim();
   const several = stays.slice(1).some((s) => normTag(s.name));
   const shown = asked(changes);
+  const currentIdx = Math.min(activeChange, Math.max(0, changes.length - 1));
 
   const heading =
     changes.length === 0
@@ -135,6 +161,7 @@ function SetupPanel({ changes, mixed }: { changes: ChangeSuggestion[]; mixed: bo
 
   const logbook = (idx: number) => (
     <SplitLogbook
+      key={changes[idx].date}
       change={changes[idx]}
       cutDate={stays[idx + 1]?.until ? nextDay(stays[idx + 1].until) : changes[idx].date}
       before={side(idx + 1)}
@@ -147,40 +174,33 @@ function SetupPanel({ changes, mixed }: { changes: ChangeSuggestion[]; mixed: bo
     <section className={`setup${changes.length > 0 ? ' setup-found' : ''}`} aria-label="Set up">
       <div className="setup-head">
         <h2>{heading}</h2>
-        <div className="setup-why">
-          {changes.length > 0 && <Evidence change={changes[0]} on={changes.length > 1} />}
-          {mixed && (
-            <p>
-              Your workouts jump between machines too often for date ranges. Name your main gym here, then tag other gyms in Hevy with <code>#gymname</code> or tie routines to a gym in Gyms.
-            </p>
-          )}
-          {changes.length === 0 && !mixed && <p>Name your last gyms and every workout finds its own. New ones go to the first.</p>}
-        </div>
+        {timeline.length > 1 && (
+          <div className="setup-bar" aria-label="Detected gym timeline">
+            {timeline.map((seg) => (
+              <div key={seg.i} className="setup-bar-seg" style={{ ...fieldVars(seg.color), flexGrow: Math.max(1, seg.span.count) }}>
+                <strong>{seg.name}</strong>
+                <span>
+                  {seg.span.when} · {seg.span.count}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {changes.length === 0 && (
+          <div className="setup-why">
+            {mixed ? (
+              <p>
+                Your workouts jump between machines too often for date ranges. Name your main gym here, then tag other gyms in Hevy with <code>#gymname</code> or tie routines to a gym in Gyms.
+              </p>
+            ) : (
+              <p>Name your last gyms and every workout finds its own. New ones go to the first.</p>
+            )}
+          </div>
+        )}
       </div>
-      {changes.length > 0 && (
-        <div className="setup-log">
-          {logbook(0)}
-          {changes.slice(1).map((c, idx) =>
-            c.logbook.rows.length > 0 ? (
-              <details key={c.date} className="logbook-more">
-                <summary>
-                  <span className="logbook-pair" aria-hidden="true">
-                    <span style={{ background: side(idx + 2).color }} />
-                    <span style={{ background: side(idx + 1).color }} />
-                  </span>
-                  <span>
-                    See workouts around <span className="nowrap">{day(c.date)}</span>
-                  </span>
-                </summary>
-                <Evidence change={c} />
-                {logbook(idx + 1)}
-              </details>
-            ) : null,
-          )}
-        </div>
-      )}
+
       <div className="setup-body">
-        <p>{demo ? 'Sample account: the names are filled in. Just press the button.' : 'Never moved? Fill in only the first one.'}</p>
+        <p>{demo ? 'Sample account: the names are filled in. Just press the button.' : changes.length > 0 ? 'Name your gyms below. Never moved? Fill in only the first one.' : 'Never moved? Fill in only the first one.'}</p>
         <form
           className="history"
           onSubmit={(e) => {
@@ -188,8 +208,6 @@ function SetupPanel({ changes, mixed }: { changes: ChangeSuggestion[]; mixed: bo
             if (problem) return;
             setConfig((c) => {
               const next = gymHistory(c, stays, earlier);
-              // Dismiss moves when the user chose one gym, skipped a row, or explicitly nudged the cut via radio.
-              // Typed rough dates stay open so Gyms can offer a boundary correction.
               const dismissed = several
                 ? changes.filter((_, idx) => (idx + 1 < stays.length && !normTag(stays[idx + 1].name)) || nudged[idx])
                 : changes;
@@ -204,18 +222,25 @@ function SetupPanel({ changes, mixed }: { changes: ChangeSuggestion[]; mixed: bo
         >
           {stays.map((s, i) => {
             const sId = rowStretch(i);
-            // The later row with the same machines, when someone came back to a gym.
+            const isDetected = i <= changes.length && changes.length > 0;
             const twin = sId === null ? -1 : stays.findIndex((_, k) => k < i && rowStretch(k) === sId);
             const twinName = twin >= 0 && (stays[twin].name.trim() || (twin === 0 ? 'the gym where you train now' : 'the gym before'));
+            const span = spans[i];
+            const accent = colors[i];
             return (
-              <fieldset key={i}>
+              <fieldset key={i} className={accent ? 'stay-card' : undefined} style={accent ? ({ ['--stay' as string]: accent } as React.CSSProperties) : undefined}>
                 <legend>
-                  {colors[i] && <span className="swatch" style={{ background: colors[i] }} aria-hidden="true" />}
+                  {accent && <span className="swatch" style={{ background: accent }} aria-hidden="true" />}
                   {i === 0 ? 'Where you train now' : i === 1 ? 'The gym before' : i === 2 ? 'And before that' : 'Before that'}
                 </legend>
+                {span && changes.length > 0 && (
+                  <p className="small stay-meta">
+                    {span.when} · {span.count} {span.count === 1 ? 'workout' : 'workouts'}
+                  </p>
+                )}
                 <label>
                   Gym name
-                  <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={i === 0 ? '' : 'Optional'} autoComplete="off" />
+                  <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={i === 0 || isDetected ? 'Name this gym' : 'Optional'} autoComplete="off" />
                 </label>
                 {i > 0 && (
                   <label>
@@ -242,6 +267,35 @@ function SetupPanel({ changes, mixed }: { changes: ChangeSuggestion[]; mixed: bo
           </p>
         </form>
       </div>
+
+      {changes.length > 0 && (
+        <div className="setup-log">
+          {changes.length > 1 && (
+            <div className="move-tabs" role="tablist" aria-label="Detected gym changes">
+              {changes.map((c, idx) => (
+                <button
+                  key={c.date}
+                  type="button"
+                  role="tab"
+                  aria-selected={currentIdx === idx}
+                  className={currentIdx === idx ? 'on' : undefined}
+                  onClick={() => setActiveChange(idx)}
+                >
+                  <span className="logbook-pair" aria-hidden="true">
+                    <span style={{ background: side(idx + 1).color }} />
+                    <span style={{ background: side(idx).color }} />
+                  </span>
+                  <span>{day(c.date)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="setup-why">
+            <Evidence change={changes[currentIdx]} />
+          </div>
+          {logbook(currentIdx)}
+        </div>
+      )}
     </section>
   );
 }
@@ -333,7 +387,7 @@ function SplitLogbook({ change, cutDate, before, after, onPick }: { change: Chan
   return (
     <table className="logbook">
       <caption>
-        Best set of each workout, in {unit}.{onPick && ' Wrong day? Pick your first workout at the new gym.'}
+        Best set of each workout ({unit}).{onPick && ' Wrong day? Tap another workout to move the cut.'}
       </caption>
       <thead>
         <tr>

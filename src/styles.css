@@ -670,15 +670,114 @@ label.check input {
   gap: 32px 64px;
   align-items: start;
 }
-/* With a change found: the question over its proof on the left and the answer on the right, both starting at the same height. */
+/* With a change found: heading + timeline across the top, gym inputs on the left (top on phones), proof logbook on the right. */
 .setup-found {
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 36px 64px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 28px 56px;
 }
 .setup-found > .setup-head {
   grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: end;
+}
+.setup-bar {
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  gap: 2px;
+}
+.setup-bar-seg {
+  background: var(--gym);
+  color: var(--ink);
+  padding: 8px 12px;
+  flex-basis: 0;
+  min-width: 84px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  transition: background-color 0.32s var(--ease);
+}
+.setup-bar-seg strong {
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.setup-bar-seg span {
+  font-size: 0.8125rem;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stay-card {
+  border-left: 5px solid var(--stay) !important;
+  padding: 14px 16px 16px !important;
+  background: #141619;
+}
+.stay-card legend {
+  float: left;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0 0 2px;
+}
+.stay-meta {
+  grid-column: 1 / -1;
+  color: var(--soft);
+  margin: 0 0 6px;
+}
+.move-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.move-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 2px solid #5a5f66;
+  border-radius: 99px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.move-tabs button.on {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+.color-pick {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.color-pick legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 650;
+}
+.color-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.color-dot {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  cursor: pointer;
+}
+.color-dot[aria-pressed='true'] {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
 }
 .setup input:not([type='radio']),
 .suggest input:not([type='radio']) {
@@ -2273,6 +2372,14 @@ code {
 }
 
 @media (max-width: 680px) {
+  .setup-bar {
+    margin-inline: calc(var(--gutter) * -1);
+    width: calc(100% + var(--gutter) * 2);
+  }
+  .setup-bar-seg {
+    padding: 8px 10px;
+    min-width: 64px;
+  }
   .strip-line {
     stroke-width: 1.5;
   }

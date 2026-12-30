@@ -114,6 +114,7 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(g.name);
   const [notes, setNotes] = useState(g.notes ?? '');
+  const [color, setColor] = useState(g.color);
   const equipment = config.equipment.filter((e) => e.gymId === g.id);
 
   function save(e: React.FormEvent) {
@@ -124,7 +125,7 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
     const old = normTag(g.name);
     if (old !== normTag(name) && !extra.some((t) => normTag(t) === old) && workouts.some((w) => workoutTags(w).some((t) => normTag(t) === old))) extra.push(old);
     setTags(extra.join(' '));
-    setConfig((c) => ({ ...c, gyms: c.gyms.map((x) => (x.id === g.id ? { ...x, name: name.trim(), notes: notes.trim() || undefined, tags: extra } : x)) }));
+    setConfig((c) => ({ ...c, gyms: c.gyms.map((x) => (x.id === g.id ? { ...x, name: name.trim(), color, notes: notes.trim() || undefined, tags: extra } : x)) }));
     setEditing(false);
   }
   function remove() {
@@ -133,13 +134,29 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
   }
 
   return (
-    <section className="gymcard" style={fieldVars(g.color)}>
+    <section className="gymcard" style={fieldVars(editing ? color : g.color)}>
       {editing ? (
         <form className="stack-form" onSubmit={save}>
           <label>
             Name
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </label>
+          <fieldset className="color-pick">
+            <legend>Colour</legend>
+            <div className="color-dots">
+              {GYM_COLORS.map((c, i) => (
+                <button
+                  key={c}
+                  type="button"
+                  className="color-dot"
+                  style={{ background: c }}
+                  aria-label={`Colour ${i + 1}`}
+                  aria-pressed={color === c}
+                  onClick={() => setColor(c)}
+                />
+              ))}
+            </div>
+          </fieldset>
           <label>
             Notes
             <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Address, opening hours, anything" />
@@ -152,7 +169,14 @@ function GymCard({ g, count, titles, of }: { g: Gym; count: number; titles: Reco
             <button className="btn btn-ink" type="submit">
               Save gym
             </button>
-            <button className="btn btn-ink" type="button" onClick={() => setEditing(false)}>
+            <button
+              className="btn btn-ink"
+              type="button"
+              onClick={() => {
+                setColor(g.color);
+                setEditing(false);
+              }}
+            >
               Cancel
             </button>
           </div>
